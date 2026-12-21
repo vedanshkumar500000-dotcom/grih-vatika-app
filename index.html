@@ -426,7 +426,43 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("ownerWelcome").textContent =
     "Welcome, " + displayName;
 }
-  async function createManagedAccount() {
+   async function createManagedAccount() {
+  const name = document.getElementById("newAccountName").value.trim();
+  const email = document.getElementById("newAccountEmail").value.trim();
+  const password = document.getElementById("newAccountPassword").value;
+  const role = document.getElementById("newAccountRole").value;
+  const message = document.getElementById("accountMessage");
+
+  if (!name || !email || !password) {
+    message.textContent = "Please fill in all fields.";
+    return;
+  }
+
+  message.textContent = "Creating account...";
+
+  try {
+    const { data, error } =
+      await supabaseClient.functions.invoke("quick-function", {
+        body: { name, email, password, role }
+      });
+
+    if (error) throw error;
+
+    if (!data || !data.success) {
+      throw new Error(data?.error || "Account creation failed.");
+    }
+
+    message.textContent = data.message;
+
+    document.getElementById("newAccountName").value = "";
+    document.getElementById("newAccountEmail").value = "";
+    document.getElementById("newAccountPassword").value = "";
+
+  } catch (error) {
+    message.textContent = error.message || "Something went wrong.";
+  }
+}
+
 async function openCustomer() {
   currentRole = "customer";
   await openCatalogue("Customer");
