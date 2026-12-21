@@ -578,6 +578,7 @@ async function openProductManagement() {
   document.getElementById("roleScreen").classList.add("hidden");
   document.getElementById("loginScreen").classList.add("hidden");
   document.getElementById("ownerDashboard").classList.add("hidden");
+  document.getElementById("staffDashboard").classList.add("hidden");
   document.getElementById("catalogueScreen").classList.add("hidden");
   document.getElementById("productManagementScreen").classList.remove("hidden");
 
@@ -588,9 +589,11 @@ async function backToOwnerDashboard() {
   document.getElementById("productManagementScreen").classList.add("hidden");
 
   if (currentRole === "owner") {
-    document.getElementById("ownerDashboard").classList.remove("hidden");
-  } else {
-    document.getElementById("roleScreen").classList.remove("hidden");
+  document.getElementById("ownerDashboard").classList.remove("hidden");
+} else if (currentRole === "staff") {
+  document.getElementById("staffDashboard").classList.remove("hidden");
+} else {
+  document.getElementById("roleScreen").classList.remove("hidden");
   }
 }
  let editingProductId = null;
