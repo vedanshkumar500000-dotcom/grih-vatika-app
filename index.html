@@ -281,7 +281,15 @@ footer {
   <!-- PRIVATE PRICING -->
 <section class="card hidden" id="privatePricingScreen">
   <h2>Private Pricing</h2>
-  <select id="pricingProductSelect" onchange="loadPrivatePricingForProduct(this.value)">
+  <input
+  id="pricingProductSearch"
+  type="text"
+  placeholder="Search product by name..."
+  oninput="filterPricingProducts()"
+  autocomplete="off"
+>
+<div id="pricingProductResults"></div>
+<input type="hidden" id="pricingProductSelect">
   <option value="">Choose a product</option>
   </select>
   <p class="muted" id="pricingProductName">Product pricing</p>
@@ -755,6 +763,38 @@ async function loadManagedProducts() {
 }
 
   let pricingProductId = null;
+  let pricingProducts = [];
+
+function filterPricingProducts() {
+  const search = document.getElementById("pricingProductSearch").value
+    .trim()
+    .toLowerCase();
+
+  const results = document.getElementById("pricingProductResults");
+  results.innerHTML = "";
+
+  const matches = pricingProducts.filter(product =>
+    product.name.toLowerCase().includes(search)
+  );
+
+  matches.forEach(product => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = product.name;
+    button.className = "secondary";
+    button.onclick = () => {
+      document.getElementById("pricingProductSearch").value = product.name;
+      document.getElementById("pricingProductSelect").value = product.id;
+      results.innerHTML = "";
+      loadPrivatePricingForProduct(product.id);
+    };
+    results.appendChild(button);
+  });
+
+  if (search && matches.length === 0) {
+    results.textContent = "No matching products found.";
+  }
+}
 
 async function openPrivatePricingManagement() {
   if (currentRole !== "owner") {
@@ -765,19 +805,22 @@ async function openPrivatePricingManagement() {
   document.getElementById("ownerDashboard").classList.add("hidden");
   document.getElementById("privatePricingScreen").classList.remove("hidden");
 
-  const select = document.getElementById("pricingProductSelect");
-  select.innerHTML = '<option value="">Choose a product</option>';
+  const results = document.getElementById("pricingProductResults");
+results.innerHTML = "";
 
-  const { data, error } = await supabaseClient
-    .from("gv_products")
-    .select("id, name")
-    .eq("is_active", true)
-    .order("name");
+const { data, error } = await supabaseClient
+  .from("gv_products")
+  .select("id, name")
+  .eq("is_active", true)
+  .order("name");
 
-  if (error) {
-    document.getElementById("pricingMessage").textContent = error.message;
-    return;
-  }
+if (error) {
+  document.getElementById("pricingMessage").textContent = error.message;
+  return;
+}
+
+pricingProducts = data || [];
+filterPricingProducts();
 
   data.forEach(product => {
     const option = document.createElement("option");
