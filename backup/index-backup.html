@@ -1,0 +1,325 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#14100b">
+<title>Grih Vatika</title>
+
+<style>
+:root {
+  --bg:#14100b;
+  --card:#201a12;
+  --gold:#f2b632;
+  --cream:#f5efe3;
+  --muted:#a99d86;
+  --border:#f2b63244;
+}
+
+* {box-sizing:border-box}
+
+body {
+  margin:0;
+  background:var(--bg);
+  color:var(--cream);
+  font-family:system-ui,sans-serif;
+}
+
+header {
+  text-align:center;
+  padding:22px 16px;
+  border-bottom:1px solid var(--border);
+}
+
+.logo {margin:0 auto 8px}
+
+h1 {
+  color:var(--gold);
+  margin:0;
+  font-size:25px;
+  letter-spacing:2px;
+}
+
+.tagline {
+  color:var(--muted);
+  font-size:12px;
+  letter-spacing:2px;
+}
+
+main {
+  max-width:640px;
+  margin:auto;
+  padding:16px;
+}
+
+.card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:16px;
+  margin:12px 0;
+}
+
+h2 {
+  color:var(--gold);
+  font-size:18px;
+  margin-top:0;
+}
+
+input {
+  width:100%;
+  padding:12px;
+  margin:6px 0;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--bg);
+  color:var(--cream);
+  font-size:15px;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+.category {
+  padding:18px 8px;
+  text-align:center;
+  border:1px solid var(--border);
+  border-radius:10px;
+  color:var(--gold);
+}
+
+.product {
+  padding:14px 0;
+  border-bottom:1px solid var(--border);
+}
+
+.product:last-child {border-bottom:0}
+.product strong {color:var(--gold)}
+
+.muted {
+  color:var(--muted);
+  font-size:13px;
+}
+
+button {
+  width:100%;
+  padding:12px;
+  margin:6px 0;
+  border:0;
+  border-radius:8px;
+  background:var(--gold);
+  color:var(--bg);
+  font-weight:bold;
+  font-size:15px;
+}
+
+.secondary {
+  background:transparent;
+  color:var(--gold);
+  border:1px solid var(--gold);
+}
+
+footer {
+  text-align:center;
+  color:var(--muted);
+  font-size:12px;
+  padding:22px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="90" viewBox="0 0 100 80"
+      fill="none"
+      stroke="#f2b632"
+      stroke-width="5"
+      stroke-linecap="round"
+      stroke-linejoin="round">
+      <path d="M5 40 50 5l45 35M22 45 50 22l12 10M22 45v30h28V50h12v25M75 45v30"/>
+    </svg>
+  </div>
+
+  <h1>Grih Vatika</h1>
+  <div class="tagline">QUALITY • TRUST • TRADITION</div>
+</header>
+
+<main>
+
+  <section class="card">
+    <h2>Welcome to Grih Vatika</h2>
+    <p class="muted">Your trusted destination for quality products.</p>
+
+    <input
+      id="search"
+      type="search"
+      placeholder="Search by product, brand or category..."
+      oninput="renderProducts()">
+  </section>
+
+  <section class="card">
+    <h2>Categories</h2>
+
+    <div class="grid">
+      <div class="category">All Products</div>
+      <div class="category">New Arrivals</div>
+      <div class="category">Popular</div>
+      <div class="category">Offers</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Our Products</h2>
+    <div id="products"></div>
+  </section>
+
+  <section class="card">
+    <h2>Contact Us</h2>
+
+    <p>Janpul Chowk, Station Road, Motihari, Bihar - 845401</p>
+
+    <p>Phone 1: 9430233139</p>
+    <p>Phone 2: 9430075139</p>
+
+    <button onclick="location.href='tel:9430233139'">
+      Call 9430233139
+    </button>
+
+    <button class="secondary"
+      onclick="location.href='tel:9430075139'">
+      Call 9430075139
+    </button>
+
+    <button class="secondary"
+      onclick="location.href='https://wa.me/919430233139'">
+      WhatsApp
+    </button>
+
+    <button class="secondary"
+      onclick="location.href='https://www.google.com/maps/search/?api=1&query=Janpul%20Chowk%2C%20Station%20Road%2C%20Motihari%2C%20Bihar%20845401'">
+      Find Our Location
+    </button>
+  </section>
+
+</main>
+
+<footer>
+  © GRIH VATIKA. All rights reserved.
+</footer>
+
+<script>
+
+const products = [
+  {
+    code:"8901001",
+    name:"Asian Paints Apex Emulsion",
+    category:"Paint",
+    brand:"Asian Paints",
+    size:"4 L",
+    mrp:1850,
+    stock:12,
+    description:"Washable exterior emulsion, 7-year warranty."
+  },
+  {
+    code:"8901002",
+    name:"Havells 6A Modular Switch",
+    category:"Electrical",
+    brand:"Havells",
+    size:"1 pc",
+    mrp:65,
+    stock:140,
+    description:"White modular switch, ISI marked."
+  },
+  {
+    code:"8901003",
+    name:"Cera Wash Basin",
+    category:"Sanitary",
+    brand:"Cera",
+    size:"20x16 in",
+    mrp:2200,
+    stock:6,
+    description:"Ceramic wall-hung basin, white."
+  }
+];
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[character]);
+}
+
+function renderProducts() {
+
+  const search = document
+    .getElementById("search")
+    .value.toLowerCase();
+
+  const filtered = products.filter(product =>
+    (
+      product.name + " " +
+      product.brand + " " +
+      product.category + " " +
+      product.code
+    ).toLowerCase().includes(search)
+  );
+
+  const container = document.getElementById("products");
+
+  if (!filtered.length) {
+    container.innerHTML =
+      '<p class="muted">No products found.</p>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(product => `
+    <div class="product">
+      <strong>${escapeHTML(product.name)}</strong>
+
+      <p class="muted">
+        ${escapeHTML(product.brand)} •
+        ${escapeHTML(product.category)} •
+        ${escapeHTML(product.size)}
+      </p>
+
+      <p>${escapeHTML(product.description)}</p>
+
+      <p><strong>MRP: ₹${product.mrp}</strong></p>
+
+      <p class="muted">
+        ${product.stock > 0
+          ? product.stock + " in stock"
+          : "Out of stock"}
+      </p>
+    </div>
+  `).join("");
+}
+
+renderProducts();
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const SUPABASE_URL = "https://jnefadtoqhzbujovsicn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_u3WxDTRt17bJvAYC3K24RA_Z91IdJhg";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+console.log("Grih Vatika Supabase client initialized.");
+</script>
+</body>
+</html>
+
