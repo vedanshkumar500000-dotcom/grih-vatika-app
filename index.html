@@ -530,6 +530,7 @@ async function backToOwnerDashboard() {
     document.getElementById("roleScreen").classList.remove("hidden");
   }
 }
+ let editingProductId = null;
 
 async function saveProduct() {
   const message = document.getElementById("productMessage");
@@ -540,7 +541,7 @@ async function saveProduct() {
   const lowStock = document.getElementById("productLowStock").value;
 
   if (!name || mrp === "" || stock === "" || lowStock === "") {
-    message.textContent = "Please fill in product name, MRP, stock and low-stock level.";
+    message.textContent = "Please fill in all required fields.";
     return;
   }
 
@@ -552,11 +553,9 @@ async function saveProduct() {
     Number(stock) < 0 ||
     Number(lowStock) < 0
   ) {
-    message.textContent = "Please enter valid non-negative numbers.";
+    message.textContent = "Enter valid non-negative numbers.";
     return;
   }
-
-  message.textContent = "Saving product...";
 
   const { data: authData } = await supabaseClient.auth.getUser();
 
@@ -574,35 +573,107 @@ async function saveProduct() {
     description: document.getElementById("productDescription").value.trim() || null,
     mrp: Number(mrp),
     stock: Number(stock),
-    low_stock_threshold: Number(lowStock),
-    created_by: authData.user.id
+    low_stock_threshold: Number(lowStock)
   };
 
-  const { error } = await supabaseClient
-    .from("gv_products")
-    .insert(product);
+  message.textContent = "Saving...";
+
+  let error;
+
+  if (editingProductId) {
+    ({ error } = await supabaseClient
+      .from("gv_products")
+      .update(product)
+      .eq("id", editingProductId));
+  } else {
+    ({ error } = await supabaseClient
+      .from("gv_products")
+      .insert({
+        ...product,
+        created_by: authData.user.id
+      }));
+  }
 
   if (error) {
-    message.textContent = "Could not save product: " + error.message;
+    message.textContent = "Error: " + error.message;
     return;
   }
 
-  message.textContent = "Product saved successfully.";
+  message.textContent = editingProductId
+    ? "Product updated successfully."
+    : "Product added successfully.";
+
+  editingProductId = null;
+  document.querySelector("#productManagementScreen button[onclick='saveProduct()']").textContent = "Save Product";
 
   [
-    "productName",
-    "productBrand",
-    "productCategory",
-    "productSize",
-    "productBarcode",
-    "productDescription",
-    "productMRP",
-    "productStock",
-    "productLowStock"
+    "productName", "productBrand", "productCategory",
+    "productSize", "productBarcode", "productDescription",
+    "productMRP", "productStock", "productLowStock"
   ].forEach(id => {
     document.getElementById(id).value = "";
   });
 
+  await loadManagedProducts();
+  await loadProducts();
+}
+
+async function editProduct(id) {
+  const { data, error } = await supabaseClient
+    .from("gv_products")
+    .select("*")
+    .eq("id", id)
+    .single();
+
+  if (error || !data) {
+    alert("Could not load this product.");
+    return;
+  }
+
+  editingProductId = id;
+
+  document.getElementById("productName").value = data.name || "";
+  document.getElementById("productBrand").value = data.brand || "";
+  document.getElementById("productCategory").value = data.category || "";
+  document.getElementById("productSize").value = data.size || "";
+  document.getElementById("productBarcode").value = data.barcode || "";
+  document.getElementById("productDescription").value = data.description || "";
+  document.getElementById("productMRP").value = data.mrp ?? "";
+  document.getElementById("productStock").value = data.stock ?? "";
+  document.getElementById("productLowStock").value = data.low_stock_threshold ?? "";
+
+  document.querySelector("#productManagementScreen button[onclick='saveProduct()']").textContent = "Update Product";
+
+  document.getElementById("productMessage").textContent =
+    "Editing: " + data.name;
+
+  document.getElementById("productName").scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
+}
+
+async function deleteProduct(id, name) {
+  if (currentRole !== "owner") {
+    alert("Only the Owner can delete products.");
+    return;
+  }
+
+  if (!confirm("Are you sure you want to remove " + name + " from the catalogue?")) {
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("gv_products")
+    .update({ is_active: false })
+    .eq("id", id);
+
+  if (error) {
+    alert("Could not delete product: " + error.message);
+    return;
+  }
+
+  alert("Product removed from the catalogue.");
   await loadManagedProducts();
   await loadProducts();
 }
@@ -643,10 +714,24 @@ async function loadManagedProducts() {
       " | MRP: ₹" + product.mrp +
       " | Stock: " + product.stock;
 
-    item.append(title, details);
+    const editButton = document.createElement("button");
+    editButton.textContent = "Edit";
+    editButton.onclick = () => editProduct(product.id);
+
+    item.append(title, details, editButton);
+
+    if (currentRole === "owner") {
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "secondary";
+      deleteButton.textContent = "Delete";
+      deleteButton.onclick = () => deleteProduct(product.id, product.name);
+      item.appendChild(deleteButton);
+    }
+
     container.appendChild(item);
   });
-    }
+}
+
   async function openCustomer() {
   currentRole = "customer";
   await openCatalogue("Customer");
