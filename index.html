@@ -584,6 +584,14 @@ async function openProductManagement() {
 
   await loadManagedProducts();
 }
+  function openStaffAttendance() {
+  if (currentRole !== "staff") {
+    alert("You are not authorized.");
+    return;
+  }
+
+  alert("Attendance feature is under development.");
+  }
 
 async function backToOwnerDashboard() {
   document.getElementById("productManagementScreen").classList.add("hidden");
