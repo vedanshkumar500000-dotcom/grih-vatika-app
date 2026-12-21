@@ -460,7 +460,16 @@ async function openDeveloperDashboard(displayName) {
     document.getElementById("newAccountPassword").value = "";
 
   } catch (error) {
-    message.textContent = error.message || "Something went wrong.";
+  let details = error.message;
+
+  if (error.context) {
+    try {
+      const result = await error.context.json();
+      details = result.error || JSON.stringify(result);
+    } catch {}
+  }
+
+  message.textContent = details || "Something went wrong.";
   }
 }
 
