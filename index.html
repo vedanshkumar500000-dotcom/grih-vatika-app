@@ -16,43 +16,35 @@
   --muted:#a99d86;
   --border:#f2b63244;
 }
-
 * {box-sizing:border-box}
-
 body {
   margin:0;
   background:var(--bg);
   color:var(--cream);
   font-family:system-ui,sans-serif;
 }
-
 header {
   text-align:center;
   padding:22px 16px;
   border-bottom:1px solid var(--border);
 }
-
 .logo {margin:0 auto 8px}
-
 h1 {
   color:var(--gold);
   margin:0;
   font-size:25px;
   letter-spacing:2px;
 }
-
 .tagline {
   color:var(--muted);
   font-size:12px;
   letter-spacing:2px;
 }
-
 main {
   max-width:640px;
   margin:auto;
   padding:16px;
 }
-
 .card {
   background:var(--card);
   border:1px solid var(--border);
@@ -60,13 +52,11 @@ main {
   padding:16px;
   margin:12px 0;
 }
-
 h2 {
   color:var(--gold);
   font-size:18px;
   margin-top:0;
 }
-
 input {
   width:100%;
   padding:12px;
@@ -77,34 +67,29 @@ input {
   color:var(--cream);
   font-size:15px;
 }
-
 .grid {
   display:grid;
   grid-template-columns:1fr 1fr;
   gap:10px;
 }
-
 .category {
   padding:18px 8px;
   text-align:center;
   border:1px solid var(--border);
   border-radius:10px;
   color:var(--gold);
+  cursor:pointer;
 }
-
 .product {
   padding:14px 0;
   border-bottom:1px solid var(--border);
 }
-
 .product:last-child {border-bottom:0}
 .product strong {color:var(--gold)}
-
 .muted {
   color:var(--muted);
   font-size:13px;
 }
-
 button {
   width:100%;
   padding:12px;
@@ -115,14 +100,28 @@ button {
   color:var(--bg);
   font-weight:bold;
   font-size:15px;
+  cursor:pointer;
 }
-
 .secondary {
   background:transparent;
   color:var(--gold);
   border:1px solid var(--gold);
 }
-
+.role-button {
+  min-height:55px;
+}
+.hidden {display:none !important}
+.message {
+  color:var(--gold);
+  font-size:14px;
+  overflow-wrap:anywhere;
+}
+.private-price {
+  border-top:1px dashed var(--border);
+  padding-top:8px;
+  color:var(--gold);
+  font-size:13px;
+}
 footer {
   text-align:center;
   color:var(--muted);
@@ -145,111 +144,270 @@ footer {
       <path d="M5 40 50 5l45 35M22 45 50 22l12 10M22 45v30h28V50h12v25M75 45v30"/>
     </svg>
   </div>
-
   <h1>Grih Vatika</h1>
   <div class="tagline">QUALITY • TRUST • TRADITION</div>
 </header>
 
 <main>
 
-  <section class="card">
+  <!-- ROLE SELECTION -->
+  <section class="card" id="roleScreen">
     <h2>Welcome to Grih Vatika</h2>
-    <p class="muted">Your trusted destination for quality products.</p>
+    <p class="muted">Please select your account type.</p>
 
-    <input
-      id="search"
-      type="search"
-      placeholder="Search by product, brand or category..."
-      oninput="renderProducts()">
-  </section>
-
-  <section class="card">
-    <h2>Categories</h2>
-
-    <div class="grid">
-      <div class="category">All Products</div>
-      <div class="category">New Arrivals</div>
-      <div class="category">Popular</div>
-      <div class="category">Offers</div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Our Products</h2>
-    <div id="products"></div>
-  </section>
-
-  <section class="card">
-    <h2>Contact Us</h2>
-
-    <p>Janpul Chowk, Station Road, Motihari, Bihar - 845401</p>
-
-    <p>Phone 1: 9430233139</p>
-    <p>Phone 2: 9430075139</p>
-
-    <button onclick="location.href='tel:9430233139'">
-      Call 9430233139
+    <button class="role-button" onclick="selectRole('developer')">
+      Developer
     </button>
-
-    <button class="secondary"
-      onclick="location.href='tel:9430075139'">
-      Call 9430075139
+    <button class="role-button" onclick="selectRole('owner')">
+      Owner
     </button>
-
-    <button class="secondary"
-      onclick="location.href='https://wa.me/919430233139'">
-      WhatsApp
+    <button class="role-button" onclick="selectRole('staff')">
+      Staff
     </button>
-
-    <button class="secondary"
-      onclick="location.href='https://www.google.com/maps/search/?api=1&query=Janpul%20Chowk%2C%20Station%20Road%2C%20Motihari%2C%20Bihar%20845401'">
-      Find Our Location
+    <button class="role-button secondary" onclick="openCustomer()">
+      Customer
     </button>
   </section>
 
+  <!-- STAFF / OWNER / DEVELOPER LOGIN -->
+  <section class="card hidden" id="loginScreen">
+    <h2 id="loginHeading">Account Login</h2>
+    <p class="muted">Enter the email and password created for your account.</p>
+
+    <input id="email" type="email"
+      placeholder="Email address" autocomplete="username">
+
+    <input id="password" type="password"
+      placeholder="Password" autocomplete="current-password">
+
+    <button id="loginButton" onclick="loginUser()">Login</button>
+    <button class="secondary" onclick="backToRoles()">Back</button>
+    <p class="message" id="loginMessage"></p>
+  </section>
+
+  <!-- CATALOGUE -->
+  <div id="catalogueScreen" class="hidden">
+
+    <section class="card">
+      <h2>Welcome to Grih Vatika</h2>
+      <p class="muted" id="accountLabel">
+        Your trusted destination for quality products.
+      </p>
+      <input id="search" type="search"
+        placeholder="Search by product, brand or category..."
+        oninput="renderProducts()">
+      <button class="secondary" onclick="logoutUser()"
+        id="logoutButton">Back to Home</button>
+      <p class="message" id="catalogueMessage"></p>
+    </section>
+
+    <section class="card">
+      <h2>Categories</h2>
+      <div class="grid">
+        <div class="category" onclick="filterCategory('')">All Products</div>
+        <div class="category" onclick="filterCategory('New Arrivals')">New Arrivals</div>
+        <div class="category" onclick="filterCategory('Popular')">Popular</div>
+        <div class="category" onclick="filterCategory('Offers')">Offers</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Our Products</h2>
+      <div id="products">
+        <p class="muted">Loading products...</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Contact Us</h2>
+      <p>Janpul Chowk, Station Road, Motihari, Bihar - 845401</p>
+      <p>Phone 1: 9430233139</p>
+      <p>Phone 2: 9430075139</p>
+
+      <button onclick="location.href='tel:9430233139'">
+        Call 9430233139
+      </button>
+
+      <button class="secondary"
+        onclick="location.href='tel:9430075139'">
+        Call 9430075139
+      </button>
+
+      <button class="secondary"
+        onclick="location.href='https://wa.me/919430233139'">
+        WhatsApp
+      </button>
+
+      <button class="secondary"
+        onclick="location.href='https://www.google.com/maps/search/?api=1&query=Janpul%20Chowk%2C%20Station%20Road%2C%20Motihari%2C%20Bihar%20845401'">
+        Find Our Location
+      </button>
+    </section>
+
+  </div>
 </main>
 
 <footer>
   © GRIH VATIKA. All rights reserved.
 </footer>
 
-<script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-const products = [
-  {
-    code:"8901001",
-    name:"Asian Paints Apex Emulsion",
-    category:"Paint",
-    brand:"Asian Paints",
-    size:"4 L",
-    mrp:1850,
-    stock:12,
-    description:"Washable exterior emulsion, 7-year warranty."
-  },
-  {
-    code:"8901002",
-    name:"Havells 6A Modular Switch",
-    category:"Electrical",
-    brand:"Havells",
-    size:"1 pc",
-    mrp:65,
-    stock:140,
-    description:"White modular switch, ISI marked."
-  },
-  {
-    code:"8901003",
-    name:"Cera Wash Basin",
-    category:"Sanitary",
-    brand:"Cera",
-    size:"20x16 in",
-    mrp:2200,
-    stock:6,
-    description:"Ceramic wall-hung basin, white."
+<script>
+const SUPABASE_URL = "https://jnefadtoqhzbujovsicn.supabase.co";
+
+/* Replace this placeholder with your existing publishable key. */
+const SUPABASE_KEY = "sb_publishable_u3WxDTRt17bJvAYC3K24RA_Z91IdJhg";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let selectedRole = "";
+let currentRole = "";
+let products = [];
+let privatePrices = [];
+let activeCategory = "";
+
+function showMessage(id, message) {
+  document.getElementById(id).textContent = message;
+}
+
+function selectRole(role) {
+  selectedRole = role;
+
+  document.getElementById("roleScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.getElementById("loginHeading").textContent =
+    role.charAt(0).toUpperCase() + role.slice(1) + " Login";
+
+  showMessage("loginMessage", "");
+}
+
+function backToRoles() {
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("roleScreen").classList.remove("hidden");
+  showMessage("loginMessage", "");
+}
+
+async function loginUser() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    showMessage("loginMessage", "Please enter your email and password.");
+    return;
   }
-];
+
+  const button = document.getElementById("loginButton");
+  button.disabled = true;
+  button.textContent = "Checking...";
+
+  try {
+    const { data, error } =
+      await supabaseClient.auth.signInWithPassword({
+        email,
+        password
+      });
+
+    if (error) throw error;
+
+    const { data: profile, error: profileError } =
+      await supabaseClient
+        .from("gv_profiles")
+        .select("display_name, role, is_active")
+        .eq("user_id", data.user.id)
+        .maybeSingle();
+
+    if (profileError) throw profileError;
+
+    if (!profile || !profile.is_active) {
+      await supabaseClient.auth.signOut();
+      throw new Error("This account is not active or has no profile.");
+    }
+
+    if (profile.role !== selectedRole) {
+      await supabaseClient.auth.signOut();
+      throw new Error("This account does not have the selected role.");
+    }
+
+    currentRole = profile.role;
+    await openCatalogue(profile.display_name);
+
+  } catch (error) {
+    showMessage("loginMessage", error.message || "Login failed.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Login";
+  }
+}
+
+async function openCustomer() {
+  currentRole = "customer";
+  await openCatalogue("Customer");
+}
+
+async function openCatalogue(displayName) {
+  document.getElementById("roleScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("catalogueScreen").classList.remove("hidden");
+
+  document.getElementById("accountLabel").textContent =
+    "Welcome, " + displayName + " (" + currentRole + ")";
+
+  document.getElementById("logoutButton").textContent =
+    currentRole === "customer" ? "Back to Home" : "Logout";
+
+  document.getElementById("search").value = "";
+  activeCategory = "";
+
+  await loadProducts();
+}
+
+async function loadProducts() {
+  const container = document.getElementById("products");
+  container.innerHTML = '<p class="muted">Loading products...</p>';
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("gv_products")
+      .select("id, barcode, name, category, brand, size, description, mrp, stock, photo_url")
+      .eq("is_active", true)
+      .order("name");
+
+    if (error) throw error;
+
+    products = data || [];
+    privatePrices = [];
+
+    if (currentRole === "owner" || currentRole === "developer") {
+      const { data: prices, error: priceError } =
+        await supabaseClient
+          .from("gv_private_pricing")
+          .select("product_id, purchase_price, selling_price, max_discount_percent, lowest_allowed_price");
+
+      if (priceError) {
+        console.warn("Private pricing could not be loaded:", priceError.message);
+      } else {
+        privatePrices = prices || [];
+      }
+    }
+
+    showMessage("catalogueMessage", "");
+    renderProducts();
+
+  } catch (error) {
+    products = [];
+    privatePrices = [];
+    container.innerHTML =
+      '<p class="message">Could not load products. Please check your connection and database permissions.</p>';
+    console.error(error);
+  }
+}
 
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
     "&":"&amp;",
     "<":"&lt;",
     ">":"&gt;",
@@ -258,68 +416,119 @@ function escapeHTML(value) {
   })[character]);
 }
 
+function filterCategory(category) {
+  activeCategory = category;
+  renderProducts();
+}
+
 function renderProducts() {
-
-  const search = document
-    .getElementById("search")
-    .value.toLowerCase();
-
-  const filtered = products.filter(product =>
-    (
-      product.name + " " +
-      product.brand + " " +
-      product.category + " " +
-      product.code
-    ).toLowerCase().includes(search)
-  );
-
+  const search = document.getElementById("search").value.toLowerCase();
   const container = document.getElementById("products");
 
+  const filtered = products.filter(product => {
+    const text = [
+      product.name,
+      product.brand,
+      product.category,
+      product.barcode,
+      product.size
+    ].join(" ").toLowerCase();
+
+    return text.includes(search) &&
+      (!activeCategory || product.category === activeCategory);
+  });
+
   if (!filtered.length) {
-    container.innerHTML =
-      '<p class="muted">No products found.</p>';
+    container.innerHTML = '<p class="muted">No products found.</p>';
     return;
   }
 
-  container.innerHTML = filtered.map(product => `
-    <div class="product">
-      <strong>${escapeHTML(product.name)}</strong>
+  container.innerHTML = filtered.map(product => {
+    const price = privatePrices.find(
+      item => item.product_id === product.id
+    );
 
-      <p class="muted">
-        ${escapeHTML(product.brand)} •
-        ${escapeHTML(product.category)} •
-        ${escapeHTML(product.size)}
-      </p>
+    return `
+      <div class="product">
+        <strong>${escapeHTML(product.name)}</strong>
 
-      <p>${escapeHTML(product.description)}</p>
+        <p class="muted">
+          ${escapeHTML(product.brand)} •
+          ${escapeHTML(product.category)} •
+          ${escapeHTML(product.size)}
+        </p>
 
-      <p><strong>MRP: ₹${product.mrp}</strong></p>
+        ${product.photo_url
+          ? `<img src="${escapeHTML(product.photo_url)}"
+               alt="${escapeHTML(product.name)}"
+               style="max-width:100%;max-height:180px;object-fit:contain;border-radius:8px">`
+          : ""}
 
-      <p class="muted">
-        ${product.stock > 0
-          ? product.stock + " in stock"
-          : "Out of stock"}
-      </p>
-    </div>
-  `).join("");
+        <p>${escapeHTML(product.description)}</p>
+        <p><strong>MRP: ₹${Number(product.mrp).toLocaleString("en-IN")}</strong></p>
+
+        <p class="muted">
+          ${Number(product.stock) > 0
+            ? escapeHTML(product.stock) + " in stock"
+            : "Out of stock"}
+        </p>
+
+        ${price ? `
+          <div class="private-price">
+            Purchase price: ₹${Number(price.purchase_price).toLocaleString("en-IN")}<br>
+            Selling price: ₹${Number(price.selling_price).toLocaleString("en-IN")}<br>
+            Maximum discount: ${escapeHTML(price.max_discount_percent)}%
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
 }
 
-renderProducts();
+async function logoutUser() {
+  if (currentRole !== "customer") {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) {
+      showMessage("catalogueMessage", error.message);
+      return;
+    }
+  }
 
+  currentRole = "";
+  products = [];
+  privatePrices = [];
+
+  document.getElementById("catalogueScreen").classList.add("hidden");
+  document.getElementById("roleScreen").classList.remove("hidden");
+  showMessage("catalogueMessage", "");
+}
+
+/* Restore an existing signed-in session after a page reload. */
+async function checkExistingSession() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error || !data.session) return;
+
+  const user = data.session.user;
+
+  const { data: profile, error: profileError } =
+    await supabaseClient
+      .from("gv_profiles")
+      .select("display_name, role, is_active")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+  if (profileError || !profile || !profile.is_active) {
+    await supabaseClient.auth.signOut();
+    return;
+  }
+
+  currentRole = profile.role;
+  await openCatalogue(profile.display_name);
+}
+
+checkExistingSession();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<script>
-const SUPABASE_URL = "https://jnefadtoqhzbujovsicn.supabase.co";
-const SUPABASE_KEY = "sb_publishable_u3WxDTRt17bJvAYC3K24RA_Z91IdJhg";
-
-const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-);
-
-console.log("Grih Vatika Supabase client initialized.");
-</script>
 </body>
 </html>
-
