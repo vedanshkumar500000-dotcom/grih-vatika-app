@@ -225,6 +225,25 @@ footer {
     <p class="message" id="accountMessage"></p>
     </div>
 </section>
+  <!-- STAFF DASHBOARD -->
+<section class="card hidden" id="staffDashboard">
+  <h2>Staff Dashboard</h2>
+  <p class="muted" id="staffWelcome">Welcome, Staff</p>
+
+  <div class="card">
+    <h3>Product Management</h3>
+    <p class="muted">Add and update products and stock.</p>
+    <button onclick="openProductManagement()">Manage Products</button>
+  </div>
+
+  <div class="card">
+    <h3>Attendance</h3>
+    <p class="muted">Manage your daily attendance.</p>
+    <button onclick="openStaffAttendance()">Attendance</button>
+  </div>
+
+  <button class="secondary" onclick="logoutUser()">Logout</button>
+</section>
   <!-- OWNER DASHBOARD -->
 <section class="card hidden" id="ownerDashboard">
   <h2>Owner Dashboard</h2>
@@ -458,6 +477,8 @@ if (currentRole === "developer") {
   await openDeveloperDashboard(profile.display_name);
 } else if (currentRole === "owner") {
   await openOwnerDashboard(profile.display_name);
+} else if (currentRole === "staff") {
+  openStaffDashboard(profile.display_name);
 } else {
   await openCatalogue(profile.display_name);
 }
@@ -479,6 +500,18 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("developerWelcome").textContent =
     "Welcome, " + displayName;
 }
+  function openStaffDashboard(displayName) {
+  document.getElementById("roleScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("catalogueScreen").classList.add("hidden");
+  document.getElementById("ownerDashboard").classList.add("hidden");
+  document.getElementById("developerDashboard").classList.add("hidden");
+  document.getElementById("productManagementScreen").classList.add("hidden");
+
+  document.getElementById("staffDashboard").classList.remove("hidden");
+  document.getElementById("staffWelcome").textContent =
+    "Welcome, " + displayName;
+  }
   async function openOwnerDashboard(displayName) {
   document.getElementById("roleScreen").classList.add("hidden");
   document.getElementById("loginScreen").classList.add("hidden");
@@ -1127,6 +1160,8 @@ if (currentRole === "developer") {
   await openDeveloperDashboard(profile.display_name);
 } else if (currentRole === "owner") {
   await openOwnerDashboard(profile.display_name);
+} else if (currentRole === "staff") {
+  openStaffDashboard(profile.display_name);
 } else {
   await openCatalogue(profile.display_name);
 }
