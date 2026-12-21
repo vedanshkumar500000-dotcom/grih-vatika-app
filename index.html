@@ -426,7 +426,7 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("ownerWelcome").textContent =
     "Welcome, " + displayName;
 }
-  
+  async function createManagedAccount() {
 async function openCustomer() {
   currentRole = "customer";
   await openCatalogue("Customer");
