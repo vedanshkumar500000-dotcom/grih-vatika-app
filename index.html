@@ -202,6 +202,23 @@ footer {
     Logout
   </button>
 </section>
+  <!-- OWNER DASHBOARD -->
+<section class="card hidden" id="ownerDashboard">
+  <h2>Owner Dashboard</h2>
+  <p class="muted" id="ownerWelcome">Welcome, Owner</p>
+
+  <div class="card">
+    <h2>Product Management</h2>
+    <p class="muted">Manage products, inventory and stock.</p>
+  </div>
+
+  <div class="card">
+    <h2>Staff Management</h2>
+    <p class="muted">Manage staff accounts and attendance.</p>
+  </div>
+
+  <button class="secondary" onclick="logoutUser()">Logout</button>
+</section>
   <!-- CATALOGUE -->
   <div id="catalogueScreen" class="hidden">
 
@@ -353,6 +370,8 @@ async function loginUser() {
 
 if (currentRole === "developer") {
   await openDeveloperDashboard(profile.display_name);
+} else if (currentRole === "owner") {
+  await openOwnerDashboard(profile.display_name);
 } else {
   await openCatalogue(profile.display_name);
 }
@@ -372,6 +391,16 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("developerDashboard").classList.remove("hidden");
 
   document.getElementById("developerWelcome").textContent =
+    "Welcome, " + displayName;
+}async function openOwnerDashboard(displayName) {
+  document.getElementById("roleScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("catalogueScreen").classList.add("hidden");
+  document.getElementById("developerDashboard").classList.add("hidden");
+
+  document.getElementById("ownerDashboard").classList.remove("hidden");
+
+  document.getElementById("ownerWelcome").textContent =
     "Welcome, " + displayName;
 }
   
@@ -556,7 +585,14 @@ async function checkExistingSession() {
   }
 
   currentRole = profile.role;
+
+if (currentRole === "developer") {
+  await openDeveloperDashboard(profile.display_name);
+} else if (currentRole === "owner") {
+  await openOwnerDashboard(profile.display_name);
+} else {
   await openCatalogue(profile.display_name);
+}
 }
 
 checkExistingSession();
