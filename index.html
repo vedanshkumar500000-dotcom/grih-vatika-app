@@ -606,11 +606,13 @@ function renderProducts() {
   }).join("");
 }
 
+ 
 async function logoutUser() {
   if (currentRole !== "customer") {
     const { error } = await supabaseClient.auth.signOut();
+
     if (error) {
-      showMessage("catalogueMessage", error.message);
+      alert(error.message);
       return;
     }
   }
@@ -620,9 +622,13 @@ async function logoutUser() {
   privatePrices = [];
 
   document.getElementById("catalogueScreen").classList.add("hidden");
+  document.getElementById("developerDashboard").classList.add("hidden");
+  document.getElementById("ownerDashboard").classList.add("hidden");
+  document.getElementById("loginScreen").classList.add("hidden");
+
   document.getElementById("roleScreen").classList.remove("hidden");
-  showMessage("catalogueMessage", "");
 }
+
 
 /* Restore an existing signed-in session after a page reload. */
 async function checkExistingSession() {
