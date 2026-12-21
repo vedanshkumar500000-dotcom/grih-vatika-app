@@ -233,6 +233,9 @@ footer {
   <div class="card">
     <h2>Product Management</h2>
     <p class="muted">Manage products, inventory and stock.</p>
+    <button onclick="openPrivatePricingManagement()">
+  Manage Private Pricing
+    </button>
     <button onclick="openProductManagement()">
   Manage Products
     </button>
@@ -274,6 +277,25 @@ footer {
   <button class="secondary" onclick="backToOwnerDashboard()">
     Back to Dashboard
   </button>
+</section>
+  <!-- PRIVATE PRICING -->
+<section class="card hidden" id="privatePricingScreen">
+  <h2>Private Pricing</h2>
+  <select id="pricingProductSelect" onchange="loadPrivatePricingForProduct(this.value)">
+  <option value="">Choose a product</option>
+  </select>
+  <p class="muted" id="pricingProductName">Product pricing</p>
+
+  <input id="pricingPurchase" type="number" min="0" step="0.01" placeholder="Purchase Price">oninput="updatePricingProfit()">
+  <input id="pricingSelling" type="number" min="0" step="0.01" placeholder="Selling Price">oninput="updatePricingProfit()">
+  <input id="pricingDiscount" type="number" min="0" max="100" step="0.01" placeholder="Maximum Discount %">
+  <input id="pricingLowest" type="number" min="0" step="0.01" placeholder="Minimum Allowed Selling Price">
+
+  <p class="muted" id="pricingProfit">Profit per unit: ₹0.00</p>
+  <p class="muted" id="pricingMessage"></p>
+
+  <button onclick="savePrivatePricing()">Save Pricing</button>
+  <button class="secondary" onclick="backFromPrivatePricing()">Back</button>
 </section>
   <!-- CATALOGUE -->
   <div id="catalogueScreen" class="hidden">
@@ -732,6 +754,144 @@ async function loadManagedProducts() {
   });
 }
 
+  let pricingProductId = null;
+
+async function openPrivatePricingManagement() {
+  if (currentRole !== "owner") {
+    alert("Only the Owner can manage private pricing.");
+    return;
+  }
+
+  document.getElementById("ownerDashboard").classList.add("hidden");
+  document.getElementById("privatePricingScreen").classList.remove("hidden");
+
+  const select = document.getElementById("pricingProductSelect");
+  select.innerHTML = '<option value="">Choose a product</option>';
+
+  const { data, error } = await supabaseClient
+    .from("gv_products")
+    .select("id, name")
+    .eq("is_active", true)
+    .order("name");
+
+  if (error) {
+    document.getElementById("pricingMessage").textContent = error.message;
+    return;
+  }
+
+  data.forEach(product => {
+    const option = document.createElement("option");
+    option.value = product.id;
+    option.textContent = product.name;
+    select.appendChild(option);
+  });
+
+  clearPricingFields();
+}
+
+function clearPricingFields() {
+  pricingProductId = null;
+  document.getElementById("pricingProductName").textContent = "Product pricing";
+  document.getElementById("pricingPurchase").value = "";
+  document.getElementById("pricingSelling").value = "";
+  document.getElementById("pricingDiscount").value = "";
+  document.getElementById("pricingLowest").value = "";
+  document.getElementById("pricingProfit").textContent = "Profit per unit: ₹0.00";
+  document.getElementById("pricingMessage").textContent = "";
+}
+
+async function loadPrivatePricingForProduct(productId) {
+  clearPricingFields();
+  if (!productId) return;
+
+  pricingProductId = productId;
+
+  const { data: product, error: productError } = await supabaseClient
+    .from("gv_products")
+    .select("name")
+    .eq("id", productId)
+    .single();
+
+  if (productError) {
+    document.getElementById("pricingMessage").textContent = productError.message;
+    return;
+  }
+
+  document.getElementById("pricingProductName").textContent = product.name;
+
+  const { data, error } = await supabaseClient
+    .from("gv_private_pricing")
+    .select("purchase_price, selling_price, max_discount_percent, lowest_allowed_price")
+    .eq("product_id", productId)
+    .maybeSingle();
+
+  if (error) {
+    document.getElementById("pricingMessage").textContent = error.message;
+    return;
+  }
+
+  if (data) {
+    document.getElementById("pricingPurchase").value = data.purchase_price;
+    document.getElementById("pricingSelling").value = data.selling_price;
+    document.getElementById("pricingDiscount").value = data.max_discount_percent;
+    document.getElementById("pricingLowest").value = data.lowest_allowed_price;
+  }
+
+  updatePricingProfit();
+}
+
+function updatePricingProfit() {
+  const purchase = Number(document.getElementById("pricingPurchase").value) || 0;
+  const selling = Number(document.getElementById("pricingSelling").value) || 0;
+
+  document.getElementById("pricingProfit").textContent =
+    "Profit per unit: ₹" + (selling - purchase).toFixed(2);
+}
+
+async function savePrivatePricing() {
+  if (currentRole !== "owner" || !pricingProductId) {
+    alert("Choose a product first.");
+    return;
+  }
+
+  const purchase = Number(document.getElementById("pricingPurchase").value);
+  const selling = Number(document.getElementById("pricingSelling").value);
+  const discount = Number(document.getElementById("pricingDiscount").value);
+  const lowest = Number(document.getElementById("pricingLowest").value);
+
+  if (![purchase, selling, discount, lowest].every(Number.isFinite) ||
+      purchase < 0 || selling < 0 || lowest < 0 ||
+      discount < 0 || discount > 100 || lowest > selling) {
+    document.getElementById("pricingMessage").textContent =
+      "Check the prices and discount. Minimum price cannot exceed selling price.";
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("gv_private_pricing")
+    .upsert({
+      product_id: pricingProductId,
+      purchase_price: purchase,
+      selling_price: selling,
+      max_discount_percent: discount,
+      lowest_allowed_price: lowest,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "product_id" });
+
+  if (error) {
+    document.getElementById("pricingMessage").textContent = error.message;
+    return;
+  }
+
+  document.getElementById("pricingMessage").textContent =
+    "Pricing saved successfully.";
+  updatePricingProfit();
+}
+
+function backFromPrivatePricing() {
+  document.getElementById("privatePricingScreen").classList.add("hidden");
+  document.getElementById("ownerDashboard").classList.remove("hidden");
+    }
   async function openCustomer() {
   currentRole = "customer";
   await openCatalogue("Customer");
