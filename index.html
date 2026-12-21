@@ -415,7 +415,8 @@ async function openDeveloperDashboard(displayName) {
 
   document.getElementById("developerWelcome").textContent =
     "Welcome, " + displayName;
-}async function openOwnerDashboard(displayName) {
+}
+  async function openOwnerDashboard(displayName) {
   document.getElementById("roleScreen").classList.add("hidden");
   document.getElementById("loginScreen").classList.add("hidden");
   document.getElementById("catalogueScreen").classList.add("hidden");
@@ -426,7 +427,7 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("ownerWelcome").textContent =
     "Welcome, " + displayName;
 }
-   async function createManagedAccount() {
+  async function createManagedAccount() {
   const name = document.getElementById("newAccountName").value.trim();
   const email = document.getElementById("newAccountEmail").value.trim();
   const password = document.getElementById("newAccountPassword").value;
