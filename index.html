@@ -201,6 +201,29 @@ footer {
   <button class="secondary" onclick="logoutUser()">
     Logout
   </button>
+    <div class="card">
+    <h2>Create Owner / Staff Account</h2>
+
+    <input id="newAccountName" type="text"
+      placeholder="Full name">
+
+    <input id="newAccountEmail" type="email"
+      placeholder="Email address">
+
+    <input id="newAccountPassword" type="password"
+      placeholder="Temporary password">
+
+    <select id="newAccountRole">
+      <option value="owner">Owner</option>
+      <option value="staff">Staff</option>
+    </select>
+
+    <button onclick="createManagedAccount()">
+      Create Account
+    </button>
+
+    <p class="message" id="accountMessage"></p>
+    </div>
 </section>
   <!-- OWNER DASHBOARD -->
 <section class="card hidden" id="ownerDashboard">
