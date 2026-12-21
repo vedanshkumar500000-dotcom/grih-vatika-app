@@ -858,12 +858,7 @@ if (error) {
 pricingProducts = data || [];
 filterPricingProducts();
 
-  data.forEach(product => {
-    const option = document.createElement("option");
-    option.value = product.id;
-    option.textContent = product.name;
-    select.appendChild(option);
-  });
+  
 
   clearPricingFields();
 }
