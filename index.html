@@ -184,7 +184,24 @@ footer {
     <button class="secondary" onclick="backToRoles()">Back</button>
     <p class="message" id="loginMessage"></p>
   </section>
+<!-- DEVELOPER DASHBOARD -->
+<section class="card hidden" id="developerDashboard">
+  <h2>Developer Dashboard</h2>
+  <p class="muted" id="developerWelcome">
+    Welcome, Developer
+  </p>
 
+  <div class="card">
+    <h2>Grih Vatika Management</h2>
+    <p class="muted">
+      Developer control panel.
+    </p>
+  </div>
+
+  <button class="secondary" onclick="logoutUser()">
+    Logout
+  </button>
+</section>
   <!-- CATALOGUE -->
   <div id="catalogueScreen" class="hidden">
 
@@ -333,7 +350,12 @@ async function loginUser() {
     }
 
     currentRole = profile.role;
-    await openCatalogue(profile.display_name);
+
+if (currentRole === "developer") {
+  await openDeveloperDashboard(profile.display_name);
+} else {
+  await openCatalogue(profile.display_name);
+}
 
   } catch (error) {
     showMessage("loginMessage", error.message || "Login failed.");
@@ -342,7 +364,17 @@ async function loginUser() {
     button.textContent = "Login";
   }
 }
+async function openDeveloperDashboard(displayName) {
+  document.getElementById("roleScreen").classList.add("hidden");
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("catalogueScreen").classList.add("hidden");
 
+  document.getElementById("developerDashboard").classList.remove("hidden");
+
+  document.getElementById("developerWelcome").textContent =
+    "Welcome, " + displayName;
+}
+  
 async function openCustomer() {
   currentRole = "customer";
   await openCatalogue("Customer");
