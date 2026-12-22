@@ -1531,16 +1531,37 @@ async function logoutUser() {
     }
   }
 
+  if (typeof stopAttendanceCamera === "function") {
+    stopAttendanceCamera();
+  }
+
   currentRole = "";
+  selectedRole = "";
   products = [];
   privatePrices = [];
+  activeCategory = "";
 
-  document.getElementById("catalogueScreen").classList.add("hidden");
-  document.getElementById("developerDashboard").classList.add("hidden");
-  document.getElementById("ownerDashboard").classList.add("hidden");
-  document.getElementById("loginScreen").classList.add("hidden");
+  const screensToHide = [
+    "catalogueScreen",
+    "developerDashboard",
+    "ownerDashboard",
+    "staffDashboard",
+    "staffAttendanceScreen",
+    "productManagementScreen",
+    "privatePricingScreen",
+    "loginScreen"
+  ];
+
+  screensToHide.forEach(function(id) {
+    const screen = document.getElementById(id);
+    if (screen) {
+      screen.classList.add("hidden");
+    }
+  });
 
   document.getElementById("roleScreen").classList.remove("hidden");
+
+  window.scrollTo(0, 0);
 }
 
 
