@@ -224,6 +224,20 @@ footer {
 
     <p class="message" id="accountMessage"></p>
     </div>
+  <div class="card">
+  <h2>Manage Accounts</h2>
+  <p class="muted">View, deactivate, reactivate or permanently delete accounts.</p>
+
+  <button onclick="loadManagedAccounts()">
+    Refresh Account List
+  </button>
+
+  <div id="managedAccountsList">
+    <p class="muted">Tap Refresh Account List to load accounts.</p>
+  </div>
+
+  <p class="message" id="manageAccountsMessage"></p>
+</div>
 </section>
   <!-- STAFF DASHBOARD -->
 <section class="card hidden" id="staffDashboard">
