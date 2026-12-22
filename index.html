@@ -300,6 +300,77 @@ footer {
 
   <button class="secondary" onclick="logoutUser()">Logout</button>
 </section>
+  <!-- STAFF ATTENDANCE SCREEN -->
+<section class="card hidden" id="staffAttendanceScreen">
+  <h2>Staff Attendance</h2>
+  <p class="muted" id="attendanceStatus">
+    Take your selfie and verify your location to check in.
+  </p>
+
+  <div class="card">
+    <h3>Selfie Verification</h3>
+    <p class="muted">
+      Your camera will be used to capture a selfie for attendance.
+    </p>
+
+    <video id="attendanceCamera"
+      autoplay playsinline
+      style="display:none;width:100%;border-radius:12px;">
+    </video>
+
+    <canvas id="attendanceCanvas" style="display:none;"></canvas>
+
+    <img id="attendancePreview"
+      alt="Attendance selfie preview"
+      style="display:none;width:100%;border-radius:12px;">
+
+    <button id="attendanceStartCamera"
+      onclick="startAttendanceCamera()">
+      Open Camera
+    </button>
+
+    <button id="attendanceCapture"
+      class="secondary" style="display:none;"
+      onclick="captureAttendanceSelfie()">
+      Capture Selfie
+    </button>
+
+    <button id="attendanceRetake"
+      class="secondary" style="display:none;"
+      onclick="retakeAttendanceSelfie()">
+      Retake Selfie
+    </button>
+  </div>
+
+  <div class="card">
+    <h3>Today's Attendance</h3>
+    <button id="attendanceCheckIn"
+      onclick="submitAttendanceCheckIn()">
+      Check In
+    </button>
+
+    <button id="attendanceCheckOut"
+      class="secondary" style="display:none;"
+      onclick="submitAttendanceCheckOut()">
+      Check Out
+    </button>
+  </div>
+
+  <div class="card">
+    <h3>Attendance History</h3>
+    <button class="secondary"
+      onclick="loadStaffAttendance()">
+      Refresh History
+    </button>
+    <div id="attendanceHistory" class="muted">
+      No attendance records loaded yet.
+    </div>
+  </div>
+
+  <button class="secondary" onclick="closeStaffAttendance()">
+    Back to Staff Dashboard
+  </button>
+</section>
   <!-- OWNER DASHBOARD -->
 <section class="card hidden" id="ownerDashboard">
   <h2>Owner Dashboard</h2>
@@ -646,8 +717,274 @@ async function openProductManagement() {
     return;
   }
 
-  alert("Attendance feature is under development.");
+  document.getElementById("staffDashboard").classList.add("hidden");
+  document.getElementById("staffAttendanceScreen").classList.remove("hidden");
+
+  loadStaffAttendance();
+}
+
+function closeStaffAttendance() {
+  stopAttendanceCamera();
+
+  document.getElementById("staffAttendanceScreen").classList.add("hidden");
+  document.getElementById("staffDashboard").classList.remove("hidden");
+}
+  let attendanceCameraStream = null;
+let attendanceSelfieBlob = null;
+
+async function startAttendanceCamera() {
+  try {
+    attendanceCameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user" },
+      audio: false
+    });
+
+    const video = document.getElementById("attendanceCamera");
+    video.srcObject = attendanceCameraStream;
+    video.style.display = "block";
+
+    document.getElementById("attendanceStartCamera").style.display = "none";
+    document.getElementById("attendanceCapture").style.display = "block";
+    document.getElementById("attendancePreview").style.display = "none";
+
+    document.getElementById("attendanceStatus").textContent =
+      "Camera is ready. Capture your selfie.";
+  } catch (error) {
+    alert("Could not open camera. Please allow camera permission and try again.");
   }
+}
+
+function captureAttendanceSelfie() {
+  const video = document.getElementById("attendanceCamera");
+  const canvas = document.getElementById("attendanceCanvas");
+  const preview = document.getElementById("attendancePreview");
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+
+  canvas.getContext("2d").drawImage(video, 0, 0);
+
+  canvas.toBlob(function(blob) {
+    if (!blob) {
+      alert("Could not capture selfie. Please try again.");
+      return;
+    }
+
+    attendanceSelfieBlob = blob;
+    preview.src = URL.createObjectURL(blob);
+    preview.style.display = "block";
+    video.style.display = "none";
+
+    document.getElementById("attendanceCapture").style.display = "none";
+    document.getElementById("attendanceRetake").style.display = "block";
+
+    stopAttendanceCamera();
+
+    document.getElementById("attendanceStatus").textContent =
+      "Selfie captured. You can now check in.";
+  }, "image/jpeg", 0.85);
+}
+
+function retakeAttendanceSelfie() {
+  attendanceSelfieBlob = null;
+
+  document.getElementById("attendancePreview").style.display = "none";
+  document.getElementById("attendanceRetake").style.display = "none";
+
+  startAttendanceCamera();
+}
+
+function stopAttendanceCamera() {
+  if (attendanceCameraStream) {
+    attendanceCameraStream.getTracks().forEach(track => track.stop());
+    attendanceCameraStream = null;
+  }
+  async function submitAttendanceCheckIn() {
+  if (currentRole !== "staff") {
+    alert("You are not authorized.");
+    return;
+  }
+    async function submitAttendanceCheckOut() {
+  if (currentRole !== "staff") {
+    alert("You are not authorized.");
+    return;
+  }
+      async function loadStaffAttendance() {
+  const history = document.getElementById("attendanceHistory");
+  const status = document.getElementById("attendanceStatus");
+  const checkInButton = document.getElementById("attendanceCheckIn");
+  const checkOutButton = document.getElementById("attendanceCheckOut");
+
+  history.textContent = "Loading attendance history...";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "staff-attendance",
+      {
+        body: {
+          action: "history"
+        }
+      }
+    );
+
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+
+    const records = data.records || [];
+    const openRecord = records.find(record => !record.check_out_at);
+
+    checkInButton.style.display = openRecord ? "none" : "block";
+    checkOutButton.style.display = openRecord ? "block" : "none";
+
+    if (openRecord) {
+      status.textContent =
+        "You are checked in since " +
+        new Date(openRecord.check_in_at).toLocaleString();
+    } else {
+      status.textContent = "You are currently checked out.";
+    }
+
+    history.textContent = "";
+
+    if (records.length === 0) {
+      history.textContent = "No attendance records found.";
+      return;
+    }
+
+    records.forEach(record => {
+      const item = document.createElement("div");
+      item.className = "card";
+
+      const checkIn = new Date(record.check_in_at).toLocaleString();
+      const checkOut = record.check_out_at
+        ? new Date(record.check_out_at).toLocaleString()
+        : "Not checked out yet";
+
+      const details = document.createElement("p");
+      details.textContent =
+        "Check-in: " + checkIn +
+        " | Check-out: " + checkOut;
+
+      item.appendChild(details);
+      history.appendChild(item);
+    });
+
+  } catch (error) {
+    history.textContent = "Could not load attendance history.";
+    status.textContent = "Attendance loading failed.";
+    alert("Attendance error: " + error.message);
+  }
+      }
+
+  const status = document.getElementById("attendanceStatus");
+  status.textContent = "Recording check-out...";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "staff-attendance",
+      {
+        body: {
+          action: "check_out"
+        }
+      }
+    );
+
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+
+    status.textContent = "Check-out successful!";
+
+    await loadStaffAttendance();
+
+    alert("Attendance check-out successful!");
+  } catch (error) {
+    status.textContent = "Check-out failed.";
+    alert("Check-out failed: " + error.message);
+  }
+    }
+
+  if (!attendanceSelfieBlob) {
+    alert("Please capture your selfie first.");
+    return;
+  }
+
+  const status = document.getElementById("attendanceStatus");
+  status.textContent = "Verifying your location...";
+
+  if (!navigator.geolocation) {
+    alert("Location is not supported by your browser.");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(async function(position) {
+    try {
+      status.textContent = "Uploading selfie...";
+
+      const { data: userData, error: userError } =
+        await supabaseClient.auth.getUser();
+
+      if (userError || !userData.user) {
+        throw new Error("Please log in again.");
+      }
+
+      const user = userData.user;
+      const selfiePath = user.id + "/" + Date.now() + ".jpg";
+
+      const { error: uploadError } = await supabaseClient
+        .storage
+        .from("staff-selfies")
+        .upload(selfiePath, attendanceSelfieBlob, {
+          contentType: "image/jpeg",
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      status.textContent = "Recording attendance...";
+
+      const { data, error } = await supabaseClient.functions.invoke(
+        "staff-attendance",
+        {
+          body: {
+            action: "check_in",
+            selfiePath: selfiePath,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy
+          }
+        }
+      );
+
+      if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+
+      attendanceSelfieBlob = null;
+      status.textContent = "Check-in successful!";
+      document.getElementById("attendancePreview").style.display = "none";
+      document.getElementById("attendanceRetake").style.display = "none";
+
+      await loadStaffAttendance();
+
+      alert("Attendance check-in successful!");
+    } catch (error) {
+      status.textContent = "Check-in failed.";
+      alert("Check-in failed: " + error.message);
+    }
+  }, function(error) {
+    status.textContent = "Location verification failed.";
+    alert("Please enable location permission and try again.");
+  }, {
+    enableHighAccuracy: true,
+    timeout: 20000,
+    maximumAge: 0
+  });
+  }
+
+  const video = document.getElementById("attendanceCamera");
+  if (video) {
+    video.srcObject = null;
+  }
+}
 
 async function backToOwnerDashboard() {
   document.getElementById("productManagementScreen").classList.add("hidden");
