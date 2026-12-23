@@ -993,6 +993,7 @@ async function openProductManagement() {
     return;
   }
 
+  try { sessionStorage.setItem("gv_return_to_product_management", "1"); } catch (_) {}
   document.getElementById("roleScreen").classList.add("hidden");
   document.getElementById("loginScreen").classList.add("hidden");
   document.getElementById("ownerDashboard").classList.add("hidden");
@@ -1000,6 +1001,7 @@ async function openProductManagement() {
   document.getElementById("catalogueScreen").classList.add("hidden");
   document.getElementById("productManagementScreen").classList.remove("hidden");
 
+  restoreProductFormState();
   await loadManagedProducts();
 }
   function openStaffAttendance() {
@@ -1235,6 +1237,10 @@ async function submitAttendanceCheckIn() {
 }
 
 async function backToOwnerDashboard() {
+  try {
+    sessionStorage.removeItem("gv_return_to_product_management");
+    sessionStorage.removeItem("gv_product_form_state");
+  } catch (_) {}
   document.getElementById("productManagementScreen").classList.add("hidden");
 
   if (currentRole === "owner") {
@@ -1252,7 +1258,7 @@ let productScannerStream = null;
 let productScannerActive = false;
 let productScannerFrame = null;
 
-function handleProductPhotoSelection(event) {
+async function handleProductPhotoSelection(event) {
   const file = event.target.files && event.target.files[0];
   if (!file) return;
   if (!file.type.startsWith("image/")) {
@@ -1265,6 +1271,7 @@ function handleProductPhotoSelection(event) {
     event.target.value = "";
     return;
   }
+
   productPhotoFile = file;
   const reader = new FileReader();
   reader.onload = function() {
@@ -1272,11 +1279,46 @@ function handleProductPhotoSelection(event) {
     document.getElementById("productPhotoPreviewWrap").classList.remove("hidden");
   };
   reader.readAsDataURL(file);
+  persistProductFormState();
+
+  // Upload as soon as the camera/gallery returns the selected image. This
+  // prevents losing the File object if Android reloads the page afterwards.
+  const message = document.getElementById("productMessage");
+  message.textContent = "Uploading product photo...";
+  try {
+    const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+    if (authError) throw authError;
+    if (!authData.user) throw new Error("Please log in again before uploading a photo.");
+
+    const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const photoPath = authData.user.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + extension;
+    const { error: uploadError } = await supabaseClient.storage
+      .from("product-photos")
+      .upload(photoPath, file, {
+        contentType: file.type || "image/jpeg",
+        upsert: false
+      });
+    if (uploadError) throw uploadError;
+
+    const { data: photoUrlData } = supabaseClient.storage
+      .from("product-photos")
+      .getPublicUrl(photoPath);
+    currentProductPhotoUrl = photoUrlData.publicUrl;
+    productPhotoFile = null;
+    try {
+      sessionStorage.setItem("gv_product_photo_url", currentProductPhotoUrl);
+      persistProductFormState();
+    } catch (_) {}
+    message.textContent = "Photo uploaded successfully. Complete the product details and tap Save Product.";
+  } catch (error) {
+    message.textContent = "Photo upload failed: " + (error.message || "Please try again.");
+  }
 }
 
 function clearProductPhoto() {
   productPhotoFile = null;
   currentProductPhotoUrl = "";
+  try { sessionStorage.removeItem("gv_product_photo_url"); } catch (_) {}
   document.getElementById("productPhotoInput").value = "";
   document.getElementById("productPhotoPreview").removeAttribute("src");
   document.getElementById("productPhotoPreviewWrap").classList.add("hidden");
@@ -1534,6 +1576,10 @@ async function saveProduct() {
   editingProductId = null;
   currentProductPhotoUrl = "";
   productPhotoFile = null;
+  try {
+    sessionStorage.removeItem("gv_product_form_state");
+    sessionStorage.removeItem("gv_product_photo_url");
+  } catch (_) {}
   document.getElementById("productPhotoInput").value = "";
   document.getElementById("productPhotoPreview").removeAttribute("src");
   document.getElementById("productPhotoPreviewWrap").classList.add("hidden");
@@ -1969,6 +2015,8 @@ function renderProducts() {
 
  
 async function logoutUser() {
+  try { sessionStorage.removeItem("gv_return_to_product_management"); } catch (_) {}
+
   if (currentRole !== "customer") {
     const { error } = await supabaseClient.auth.signOut();
 
@@ -2012,6 +2060,53 @@ async function logoutUser() {
 }
 
 
+// Preserve the product form and return to Product Management if Android
+// reloads the tab while the camera/gallery picker is open.
+const PRODUCT_FORM_FIELDS = [
+  "productName", "productBrand", "productCategory", "productSize",
+  "productBarcode", "productDescription", "productMRP", "productStock", "productLowStock"
+];
+
+function persistProductFormState() {
+  try {
+    const state = {};
+    PRODUCT_FORM_FIELDS.forEach(id => {
+      const element = document.getElementById(id);
+      if (element) state[id] = element.value;
+    });
+    state.photoUrl = currentProductPhotoUrl || "";
+    sessionStorage.setItem("gv_product_form_state", JSON.stringify(state));
+  } catch (_) {}
+}
+
+function restoreProductFormState() {
+  try {
+    const raw = sessionStorage.getItem("gv_product_form_state");
+    if (raw) {
+      const state = JSON.parse(raw);
+      PRODUCT_FORM_FIELDS.forEach(id => {
+        const element = document.getElementById(id);
+        if (element && typeof state[id] === "string") element.value = state[id];
+      });
+      if (state.photoUrl) currentProductPhotoUrl = state.photoUrl;
+    }
+    const savedPhotoUrl = sessionStorage.getItem("gv_product_photo_url");
+    if (savedPhotoUrl) currentProductPhotoUrl = savedPhotoUrl;
+    if (currentProductPhotoUrl) {
+      document.getElementById("productPhotoPreview").src = currentProductPhotoUrl;
+      document.getElementById("productPhotoPreviewWrap").classList.remove("hidden");
+    }
+  } catch (_) {}
+}
+
+PRODUCT_FORM_FIELDS.forEach(id => {
+  const element = document.getElementById(id);
+  if (element) {
+    element.addEventListener("input", persistProductFormState);
+    element.addEventListener("change", persistProductFormState);
+  }
+});
+
 /* Restore an existing signed-in session after a page reload. */
 async function checkExistingSession() {
   const { data, error } = await supabaseClient.auth.getSession();
@@ -2034,12 +2129,17 @@ async function checkExistingSession() {
 
   currentRole = profile.role;
 
+let returnToProductManagement = false;
+try { returnToProductManagement = sessionStorage.getItem("gv_return_to_product_management") === "1"; } catch (_) {}
+
 if (currentRole === "developer") {
   await openDeveloperDashboard(profile.display_name);
 } else if (currentRole === "owner") {
-  await openOwnerDashboard(profile.display_name);
+  if (returnToProductManagement) await openProductManagement();
+  else await openOwnerDashboard(profile.display_name);
 } else if (currentRole === "staff") {
-  openStaffDashboard(profile.display_name);
+  if (returnToProductManagement) await openProductManagement();
+  else openStaffDashboard(profile.display_name);
 } else {
   await openCatalogue(profile.display_name);
 }
