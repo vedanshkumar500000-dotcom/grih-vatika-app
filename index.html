@@ -269,6 +269,19 @@ footer {
 
   <p class="message" id="myDeveloperPinMessage"></p>
 </div>
+  <div class="card">
+  <h2>Developer Phone Registration</h2>
+  <p class="muted">Register or change your own phone number for login.</p>
+  <input
+    id="myDeveloperPhone"
+    type="tel"
+    inputmode="numeric"
+    maxlength="10"
+    placeholder="Enter 10-digit mobile number"
+  >
+  <button onclick="saveMyDeveloperPhone()">Save Phone Number</button>
+  <p class="message" id="myDeveloperPhoneMessage"></p>
+</div>
 
   <button class="secondary" onclick="logoutUser()">
     Logout
@@ -1860,6 +1873,40 @@ checkExistingSession();
 
   } catch (error) {
     message.textContent = error.message || "Could not update PIN.";
+  }
+}
+  async function saveMyDeveloperPhone() {
+  const phone = document.getElementById("myDeveloperPhone").value.trim();
+  const message = document.getElementById("myDeveloperPhoneMessage");
+
+  message.textContent = "";
+
+  if (!/^\d{10}$/.test(phone)) {
+    message.textContent = "Enter a valid 10-digit mobile number.";
+    return;
+  }
+
+  message.textContent = "Saving phone number...";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "quick-function",
+      {
+        body: {
+          action: "set_own_phone",
+          phone: phone
+        }
+      }
+    );
+
+    if (error) throw error;
+    if (!data || !data.success) {
+      throw new Error(data?.error || "Could not save phone number.");
+    }
+
+    message.textContent = "Developer phone number saved successfully.";
+  } catch (error) {
+    message.textContent = error.message || "Phone registration failed.";
   }
 }
 </script>
