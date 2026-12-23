@@ -438,7 +438,22 @@ footer {
 
   <div class="card">
     <h2>Staff Management</h2>
-    <p class="muted">Manage staff accounts and attendance.</p>
+    <p class="muted">Create and manage Staff accounts only.</p>
+
+    <h3>Create Staff Account</h3>
+    <input id="ownerStaffName" type="text" placeholder="Full name">
+    <input id="ownerStaffEmail" type="email" placeholder="Email address">
+    <input id="ownerStaffPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
+    <input id="ownerStaffPin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit PIN">
+    <button onclick="createOwnerStaffAccount()">Create Staff Account</button>
+    <p class="message" id="ownerStaffCreateMessage"></p>
+
+    <h3>Manage Staff Accounts</h3>
+    <button class="secondary" onclick="loadManagedAccounts('ownerManagedStaffList','ownerManageStaffMessage')">Refresh Staff List</button>
+    <div id="ownerManagedStaffList">
+      <p class="muted">Tap Refresh Staff List to load staff accounts.</p>
+    </div>
+    <p class="message" id="ownerManageStaffMessage"></p>
   </div>
 
   <button class="secondary" onclick="logoutUser()">Logout</button>
@@ -484,13 +499,11 @@ footer {
   autocomplete="off"
 >
 <div id="pricingProductResults"></div>
-<input type="hidden" id="pricingProductSelect">
-  <option value="">Choose a product</option>
-  </select>
+  <input type="hidden" id="pricingProductSelect">
   <p class="muted" id="pricingProductName">Product pricing</p>
 
-  <input id="pricingPurchase" type="number" min="0" step="0.01" placeholder="Purchase Price">oninput="updatePricingProfit()">
-  <input id="pricingSelling" type="number" min="0" step="0.01" placeholder="Selling Price">oninput="updatePricingProfit()">
+  <input id="pricingPurchase" type="number" min="0" step="0.01" placeholder="Purchase Price" oninput="updatePricingProfit()">
+  <input id="pricingSelling" type="number" min="0" step="0.01" placeholder="Selling Price" oninput="updatePricingProfit()">
   <input id="pricingDiscount" type="number" min="0" max="100" step="0.01" placeholder="Maximum Discount %">
   <input id="pricingLowest" type="number" min="0" step="0.01" placeholder="Minimum Allowed Selling Price">
 
@@ -711,10 +724,10 @@ const error = response.ok ? null : new Error(data.error || "Login request failed
 }
   
 async function openDeveloperDashboard(displayName) {
-  document.getElementById("roleScreen").classList.add("hidden");
-  document.getElementById("loginScreen").classList.add("hidden");
-  document.getElementById("catalogueScreen").classList.add("hidden");
-
+  ["roleScreen", "loginScreen", "catalogueScreen", "ownerDashboard", "staffDashboard",
+   "staffAttendanceScreen", "productManagementScreen", "privatePricingScreen"].forEach(id =>
+    document.getElementById(id).classList.add("hidden")
+  );
   document.getElementById("developerDashboard").classList.remove("hidden");
 
   document.getElementById("developerWelcome").textContent =
@@ -727,6 +740,8 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("ownerDashboard").classList.add("hidden");
   document.getElementById("developerDashboard").classList.add("hidden");
   document.getElementById("productManagementScreen").classList.add("hidden");
+  document.getElementById("staffAttendanceScreen").classList.add("hidden");
+  document.getElementById("privatePricingScreen").classList.add("hidden");
 
   document.getElementById("staffDashboard").classList.remove("hidden");
   document.getElementById("staffWelcome").textContent =
@@ -737,6 +752,10 @@ async function openDeveloperDashboard(displayName) {
   document.getElementById("loginScreen").classList.add("hidden");
   document.getElementById("catalogueScreen").classList.add("hidden");
   document.getElementById("developerDashboard").classList.add("hidden");
+  document.getElementById("staffDashboard").classList.add("hidden");
+  document.getElementById("staffAttendanceScreen").classList.add("hidden");
+  document.getElementById("productManagementScreen").classList.add("hidden");
+  document.getElementById("privatePricingScreen").classList.add("hidden");
 
   document.getElementById("ownerDashboard").classList.remove("hidden");
 
@@ -790,10 +809,70 @@ async function openDeveloperDashboard(displayName) {
   message.textContent = details || "Something went wrong.";
   }
 }
-  async function loadManagedAccounts() {
-  const container = document.getElementById("managedAccountsList");
-  const message = document.getElementById("manageAccountsMessage");
+async function createOwnerStaffAccount() {
+  if (currentRole !== "owner") {
+    alert("Only the Owner can create Staff accounts.");
+    return;
+  }
 
+  const name = document.getElementById("ownerStaffName").value.trim();
+  const email = document.getElementById("ownerStaffEmail").value.trim();
+  const phone = document.getElementById("ownerStaffPhone").value.trim();
+  const pin = document.getElementById("ownerStaffPin").value;
+  const message = document.getElementById("ownerStaffCreateMessage");
+
+  if (!name || !email || !phone || !pin) {
+    message.textContent = "Please fill in all fields.";
+    return;
+  }
+  if (!/^\d{10}$/.test(phone)) {
+    message.textContent = "Enter a valid 10-digit mobile number.";
+    return;
+  }
+  if (!/^\d{6}$/.test(pin)) {
+    message.textContent = "PIN must contain exactly 6 digits.";
+    return;
+  }
+
+  message.textContent = "Creating Staff account...";
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("quick-function", {
+      body: { name, email, phone, password: pin, role: "staff" }
+    });
+    if (error) throw error;
+    if (!data || !data.success) throw new Error(data?.error || "Account creation failed.");
+
+    message.textContent = data.message || "Staff account created successfully.";
+    document.getElementById("ownerStaffName").value = "";
+    document.getElementById("ownerStaffEmail").value = "";
+    document.getElementById("ownerStaffPhone").value = "";
+    document.getElementById("ownerStaffPin").value = "";
+    await loadManagedAccounts("ownerManagedStaffList", "ownerManageStaffMessage");
+  } catch (error) {
+    let details = error.message || "Something went wrong.";
+    if (error.context) {
+      try {
+        const result = await error.context.json();
+        details = result.error || JSON.stringify(result);
+      } catch (_) {}
+    }
+    message.textContent = details;
+  }
+}
+
+async function loadManagedAccounts(containerId = "managedAccountsList", messageId = "manageAccountsMessage") {
+  const ownerView = containerId === "ownerManagedStaffList";
+  if (ownerView && currentRole !== "owner") {
+    alert("Only the Owner can manage Staff accounts.");
+    return;
+  }
+  if (!ownerView && currentRole !== "developer") {
+    alert("Only the Developer can manage Owner and Staff accounts.");
+    return;
+  }
+
+  const container = document.getElementById(containerId);
+  const message = document.getElementById(messageId);
   container.textContent = "Loading accounts...";
   message.textContent = "";
 
@@ -801,61 +880,48 @@ async function openDeveloperDashboard(displayName) {
     const { data, error } = await supabaseClient.functions.invoke("quick-function", {
       body: { action: "list" }
     });
-
     if (error) throw error;
-    if (!data || !data.success) {
-      throw new Error(data?.error || "Could not load accounts.");
-    }
+    if (!data || !data.success) throw new Error(data?.error || "Could not load accounts.");
 
-    const accounts = data.accounts || [];
+    const accounts = (data.accounts || []).filter(account =>
+      ownerView ? account.role === "staff" : ["owner", "staff"].includes(account.role)
+    );
     container.replaceChildren();
 
     if (!accounts.length) {
-      container.textContent = "No Owner or Staff accounts found.";
+      container.textContent = ownerView ? "No Staff accounts found." : "No Owner or Staff accounts found.";
+      message.textContent = "";
       return;
     }
 
     async function performAction(action, account, extra = {}) {
-      const { data, error } = await supabaseClient.functions.invoke("quick-function", {
-        body: {
-          action: action,
-          userId: account.user_id,
-          ...extra
-        }
+      const { data: result, error: actionError } = await supabaseClient.functions.invoke("quick-function", {
+        body: { action, userId: account.user_id, ...extra }
       });
-
-      if (error) throw error;
-      if (!data || !data.success) {
-        throw new Error(data?.error || "Action failed.");
-      }
-
-      await loadManagedAccounts();
-message.textContent = data.message || "Account updated.";
-alert(data.message || "Account updated successfully.");
+      if (actionError) throw actionError;
+      if (!result || !result.success) throw new Error(result?.error || "Action failed.");
+      alert(result.message || "Account updated successfully.");
+      await loadManagedAccounts(containerId, messageId);
     }
 
     accounts.forEach(function(account) {
       const item = document.createElement("div");
       item.className = "card";
-
       const title = document.createElement("h3");
       title.textContent = account.display_name || "Unnamed account";
-
       const details = document.createElement("p");
       details.className = "muted";
-      details.textContent =
-        "Role: " + account.role +
+      details.textContent = "Role: " + account.role +
         " | Email: " + (account.email || "Not available") +
         " | Phone: " + (account.phone_number || "Not assigned") +
         " | Status: " + (account.is_active ? "Active" : "Deactivated");
-
       item.append(title, details);
 
-      function addButton(label, callback) {
+      function addButton(label, callback, secondary = false) {
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = label;
-        button.style.margin = "5px";
+        if (secondary) button.className = "secondary";
         button.addEventListener("click", callback);
         item.appendChild(button);
       }
@@ -867,13 +933,9 @@ alert(data.message || "Account updated successfully.");
           alert("Enter a valid 10-digit mobile number.");
           return;
         }
-
-        try {
-          await performAction("set_phone", account, { phone: phone.trim() });
-        } catch (error) {
-          alert(error.message);
-        }
-      });
+        try { await performAction("set_phone", account, { phone: phone.trim() }); }
+        catch (error) { alert(error.message); }
+      }, true);
 
       addButton("Reset 6-Digit PIN", async function() {
         const pin = prompt("Enter the new 6-digit PIN:");
@@ -883,49 +945,27 @@ alert(data.message || "Account updated successfully.");
           return;
         }
         if (!confirm("Confirm resetting this account's PIN?")) return;
+        try { await performAction("reset_pin", account, { pin }); }
+        catch (error) { alert(error.message); }
+      }, true);
 
-        try {
-          await performAction("reset_pin", account, { pin: pin });
-        } catch (error) {
-          alert(error.message);
-        }
+      addButton(account.is_active ? "Deactivate Account" : "Activate Account", async function() {
+        const newStatus = !account.is_active;
+        if (!confirm(newStatus ? "Activate this account?" : "Deactivate this account?")) return;
+        try { await performAction("set_active", account, { isActive: newStatus }); }
+        catch (error) { alert(error.message); }
       });
-
-      addButton(
-        account.is_active ? "Deactivate Account" : "Activate Account",
-        async function() {
-          const newStatus = !account.is_active;
-          if (!confirm(
-            newStatus ? "Activate this account?" : "Deactivate this account?"
-          )) return;
-
-          try {
-            await performAction("set_active", account, { isActive: newStatus });
-          } catch (error) {
-            alert(error.message);
-          }
-        }
-      );
 
       addButton("Permanently Delete", async function() {
-        if (!confirm(
-          "WARNING: Permanently delete this account? This cannot be undone."
-        )) return;
-
+        if (!confirm("WARNING: Permanently delete this account? This cannot be undone.")) return;
         if (!confirm("Are you absolutely sure?")) return;
-
-        try {
-          await performAction("delete", account);
-        } catch (error) {
-          alert(error.message);
-        }
-      });
+        try { await performAction("delete", account); }
+        catch (error) { alert(error.message); }
+      }, true);
 
       container.appendChild(item);
     });
-
     message.textContent = "Accounts loaded successfully.";
-
   } catch (error) {
     container.textContent = "Could not load accounts.";
     message.textContent = error.message || "Something went wrong.";
@@ -1035,118 +1075,89 @@ function stopAttendanceCamera() {
     attendanceCameraStream.getTracks().forEach(track => track.stop());
     attendanceCameraStream = null;
   }
-  async function submitAttendanceCheckIn() {
-  if (currentRole !== "staff") {
-    alert("You are not authorized.");
-    return;
-  }
-    async function submitAttendanceCheckOut() {
-  if (currentRole !== "staff") {
-    alert("You are not authorized.");
-    return;
-  }
-      async function loadStaffAttendance() {
+  const video = document.getElementById("attendanceCamera");
+  if (video) video.srcObject = null;
+}
+
+async function loadStaffAttendance() {
+  if (currentRole !== "staff") return;
   const history = document.getElementById("attendanceHistory");
   const status = document.getElementById("attendanceStatus");
   const checkInButton = document.getElementById("attendanceCheckIn");
   const checkOutButton = document.getElementById("attendanceCheckOut");
-
   history.textContent = "Loading attendance history...";
 
   try {
-    const { data, error } = await supabaseClient.functions.invoke(
-      "staff-attendance",
-      {
-        body: {
-          action: "history"
-        }
-      }
-    );
-
+    const { data, error } = await supabaseClient.functions.invoke("staff-attendance", {
+      body: { action: "history" }
+    });
     if (error) throw error;
     if (data && data.error) throw new Error(data.error);
 
     const records = data.records || [];
     const openRecord = records.find(record => !record.check_out_at);
-
     checkInButton.style.display = openRecord ? "none" : "block";
     checkOutButton.style.display = openRecord ? "block" : "none";
+    status.textContent = openRecord
+      ? "You are checked in since " + new Date(openRecord.check_in_at).toLocaleString()
+      : "You are currently checked out.";
 
-    if (openRecord) {
-      status.textContent =
-        "You are checked in since " +
-        new Date(openRecord.check_in_at).toLocaleString();
-    } else {
-      status.textContent = "You are currently checked out.";
-    }
-
-    history.textContent = "";
-
-    if (records.length === 0) {
+    history.replaceChildren();
+    if (!records.length) {
       history.textContent = "No attendance records found.";
       return;
     }
-
     records.forEach(record => {
       const item = document.createElement("div");
       item.className = "card";
-
-      const checkIn = new Date(record.check_in_at).toLocaleString();
-      const checkOut = record.check_out_at
-        ? new Date(record.check_out_at).toLocaleString()
-        : "Not checked out yet";
-
       const details = document.createElement("p");
-      details.textContent =
-        "Check-in: " + checkIn +
-        " | Check-out: " + checkOut;
-
+      details.textContent = "Check-in: " + new Date(record.check_in_at).toLocaleString() +
+        " | Check-out: " + (record.check_out_at
+          ? new Date(record.check_out_at).toLocaleString()
+          : "Not checked out yet");
       item.appendChild(details);
       history.appendChild(item);
     });
-
   } catch (error) {
     history.textContent = "Could not load attendance history.";
     status.textContent = "Attendance loading failed.";
     alert("Attendance error: " + error.message);
   }
-      }
+}
 
+async function submitAttendanceCheckOut() {
+  if (currentRole !== "staff") {
+    alert("You are not authorized.");
+    return;
+  }
   const status = document.getElementById("attendanceStatus");
   status.textContent = "Recording check-out...";
-
   try {
-    const { data, error } = await supabaseClient.functions.invoke(
-      "staff-attendance",
-      {
-        body: {
-          action: "check_out"
-        }
-      }
-    );
-
+    const { data, error } = await supabaseClient.functions.invoke("staff-attendance", {
+      body: { action: "check_out" }
+    });
     if (error) throw error;
     if (data && data.error) throw new Error(data.error);
-
     status.textContent = "Check-out successful!";
-
     await loadStaffAttendance();
-
     alert("Attendance check-out successful!");
   } catch (error) {
     status.textContent = "Check-out failed.";
     alert("Check-out failed: " + error.message);
   }
-    }
+}
 
+async function submitAttendanceCheckIn() {
+  if (currentRole !== "staff") {
+    alert("You are not authorized.");
+    return;
+  }
   if (!attendanceSelfieBlob) {
     alert("Please capture your selfie first.");
     return;
   }
-
   const status = document.getElementById("attendanceStatus");
   status.textContent = "Verifying your location...";
-
   if (!navigator.geolocation) {
     alert("Location is not supported by your browser.");
     return;
@@ -1155,42 +1166,28 @@ function stopAttendanceCamera() {
   navigator.geolocation.getCurrentPosition(async function(position) {
     try {
       status.textContent = "Uploading selfie...";
-
-      const { data: userData, error: userError } =
-        await supabaseClient.auth.getUser();
-
-      if (userError || !userData.user) {
-        throw new Error("Please log in again.");
-      }
-
+      const { data: userData, error: userError } = await supabaseClient.auth.getUser();
+      if (userError || !userData.user) throw new Error("Please log in again.");
       const user = userData.user;
       const selfiePath = user.id + "/" + Date.now() + ".jpg";
-
-      const { error: uploadError } = await supabaseClient
-        .storage
+      const { error: uploadError } = await supabaseClient.storage
         .from("staff-selfies")
         .upload(selfiePath, attendanceSelfieBlob, {
           contentType: "image/jpeg",
           upsert: false
         });
-
       if (uploadError) throw uploadError;
 
       status.textContent = "Recording attendance...";
-
-      const { data, error } = await supabaseClient.functions.invoke(
-        "staff-attendance",
-        {
-          body: {
-            action: "check_in",
-            selfiePath: selfiePath,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-            accuracy: position.coords.accuracy
-          }
+      const { data, error } = await supabaseClient.functions.invoke("staff-attendance", {
+        body: {
+          action: "check_in",
+          selfiePath,
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracy: position.coords.accuracy
         }
-      );
-
+      });
       if (error) throw error;
       if (data && data.error) throw new Error(data.error);
 
@@ -1198,17 +1195,14 @@ function stopAttendanceCamera() {
       status.textContent = "Check-in successful!";
       document.getElementById("attendancePreview").style.display = "none";
       document.getElementById("attendanceRetake").style.display = "none";
-
       await loadStaffAttendance();
-
       alert("Attendance check-in successful!");
     } catch (error) {
       status.textContent = "Check-in failed.";
       alert("Check-in failed: " + error.message);
     }
-      }, function(error) {
+  }, function(error) {
     let message = "Location verification failed. Please try again.";
-
     if (error.code === 1) {
       message = "Location permission denied. Please allow location access in your browser settings.";
     } else if (error.code === 2) {
@@ -1216,21 +1210,13 @@ function stopAttendanceCamera() {
     } else if (error.code === 3) {
       message = "Location request timed out. Please try again in an area with a better GPS signal.";
     }
-
     status.textContent = message;
     alert(message);
   }, {
-  
     enableHighAccuracy: true,
     timeout: 20000,
     maximumAge: 0
   });
-  }
-
-  const video = document.getElementById("attendanceCamera");
-  if (video) {
-    video.srcObject = null;
-  }
 }
 
 async function backToOwnerDashboard() {
@@ -1613,8 +1599,9 @@ async function savePrivatePricing() {
 function backFromPrivatePricing() {
   document.getElementById("privatePricingScreen").classList.add("hidden");
   document.getElementById("ownerDashboard").classList.remove("hidden");
-    }
-  async function openCustomer() {
+}
+
+async function openCustomer() {
   currentRole = "customer";
   await openCatalogue("Customer");
 }
