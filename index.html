@@ -744,9 +744,18 @@ async function openDeveloperDashboard(displayName) {
     message.textContent = "Accounts loaded successfully.";
 
   } catch (error) {
-    container.textContent = "Could not load accounts.";
-    message.textContent = error.message || "Something went wrong.";
+  let details = error.message || "Something went wrong.";
+
+  if (error.context) {
+    try {
+      const result = await error.context.json();
+      details = result.error || result.message || JSON.stringify(result);
+    } catch {}
   }
+
+  container.textContent = "Could not load accounts.";
+  message.textContent = details;
+}
 }
 
 async function openProductManagement() {
