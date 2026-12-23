@@ -587,11 +587,7 @@ const response = await fetch(functionUrl, {
 });
 
 const data = await response.json();
-const error = response.ok ? null : new Error(data.error || "Login request failed.");  "phone-pin-login",
-      {
-        body: { identifier, pin }
-      }
-    );
+const error = response.ok ? null : new Error(data.error || "Login request failed.");
 
     if (error) {
       let message = error.message;
