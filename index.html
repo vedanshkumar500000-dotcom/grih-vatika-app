@@ -575,8 +575,19 @@ async function loginUser() {
   button.textContent = "Checking...";
 
   try {
-    const { data, error } = await supabaseClient.functions.invoke(
-      "phone-pin-login",
+    const functionUrl = SUPABASE_URL + "/functions/v1/phone-pin-login";
+
+const response = await fetch(functionUrl, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "apikey": SUPABASE_KEY
+  },
+  body: JSON.stringify({ identifier, pin })
+});
+
+const data = await response.json();
+const error = response.ok ? null : new Error(data.error || "Login request failed.");  "phone-pin-login",
       {
         body: { identifier, pin }
       }
