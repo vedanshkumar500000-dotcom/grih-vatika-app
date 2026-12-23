@@ -209,16 +209,20 @@ footer {
 
   <!-- STAFF / OWNER / DEVELOPER LOGIN -->
   
-
 <section class="card hidden" id="loginScreen">
     <h2 id="loginHeading">Account Login</h2>
-    <p class="muted">Enter the email and password created for your account.</p>
+    <p class="muted">Enter your phone number or email and 6-digit PIN.</p>
 
-    <input id="email" type="email"
-      placeholder="Email address" autocomplete="username">
+    <input id="loginIdentifier" type="text"
+      placeholder="Phone number or email"
+      autocomplete="username">
 
-    <input id="password" type="password"
-      placeholder="Password" autocomplete="current-password">
+    <input id="loginPin" type="password"
+      placeholder="6-digit PIN"
+      inputmode="numeric"
+      maxlength="6"
+      pattern="[0-9]{6}"
+      autocomplete="current-password">
 
     <button id="loginButton" onclick="loginUser()">Login</button>
     <button class="secondary" onclick="backToRoles()">Back</button>
@@ -558,11 +562,11 @@ function backToRoles() {
 }
 
 async function loginUser() {
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
+  const identifier = document.getElementById("loginIdentifier").value.trim();
+  const pin = document.getElementById("loginPin").value;
 
-  if (!email || !password) {
-    showMessage("loginMessage", "Please enter your email and password.");
+  if (!identifier || !/^\d{6}$/.test(pin)) {
+    showMessage("loginMessage", "Enter your phone number or email and a valid 6-digit PIN.");
     return;
   }
 
@@ -571,19 +575,54 @@ async function loginUser() {
   button.textContent = "Checking...";
 
   try {
-    const { data, error } =
-      await supabaseClient.auth.signInWithPassword({
-        email,
-        password
+    const { data, error } = await supabaseClient.functions.invoke(
+      "phone-pin-login",
+      {
+        body: { identifier, pin }
+      }
+    );
+
+    if (error) {
+      let message = error.message;
+
+      if (error.context) {
+        try {
+          const result = await error.context.json();
+          message = result.error || message;
+        } catch (_) {}
+      }
+
+      throw new Error(message || "Login failed.");
+    }
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    if (!data?.session?.access_token || !data?.session?.refresh_token) {
+      throw new Error("Login response was incomplete. Please try again.");
+    }
+
+    const { data: sessionData, error: sessionError } =
+      await supabaseClient.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token
       });
 
-    if (error) throw error;
+    if (sessionError) throw sessionError;
+
+    const userId = sessionData.user?.id;
+
+    if (!userId) {
+      await supabaseClient.auth.signOut();
+      throw new Error("Could not verify your account.");
+    }
 
     const { data: profile, error: profileError } =
       await supabaseClient
         .from("gv_profiles")
         .select("display_name, role, is_active")
-        .eq("user_id", data.user.id)
+        .eq("user_id", userId)
         .maybeSingle();
 
     if (profileError) throw profileError;
@@ -600,21 +639,23 @@ async function loginUser() {
 
     currentRole = profile.role;
 
-if (currentRole === "developer") {
-  await openDeveloperDashboard(profile.display_name);
-} else if (currentRole === "owner") {
-  await openOwnerDashboard(profile.display_name);
-} else if (currentRole === "staff") {
-  openStaffDashboard(profile.display_name);
-} else {
-  await openCatalogue(profile.display_name);
-}
+    if (currentRole === "developer") {
+      await openDeveloperDashboard(profile.display_name);
+    } else if (currentRole === "owner") {
+      await openOwnerDashboard(profile.display_name);
+    } else if (currentRole === "staff") {
+      openStaffDashboard(profile.display_name);
+    } else {
+      await openCatalogue(profile.display_name);
+    }
 
   } catch (error) {
     showMessage("loginMessage", error.message || "Login failed.");
   } finally {
     button.disabled = false;
     button.textContent = "Login";
+  }
+}
   }
 }
 async function openDeveloperDashboard(displayName) {
