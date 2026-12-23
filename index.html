@@ -734,8 +734,9 @@ async function openDeveloperDashboard(displayName) {
         throw new Error(data?.error || "Action failed.");
       }
 
-      message.textContent = data.message || "Account updated.";
       await loadManagedAccounts();
+message.textContent = data.message || "Account updated.";
+alert(data.message || "Account updated successfully.");
     }
 
     accounts.forEach(function(account) {
