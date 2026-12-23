@@ -695,6 +695,59 @@ async function openDeveloperDashboard(displayName) {
   message.textContent = details || "Something went wrong.";
   }
 }
+  async function loadManagedAccounts() {
+  const container = document.getElementById("managedAccountsList");
+  const message = document.getElementById("manageAccountsMessage");
+
+  container.textContent = "Loading accounts...";
+  message.textContent = "";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("quick-function", {
+      body: { action: "list" }
+    });
+
+    if (error) throw error;
+
+    if (!data || !data.success) {
+      throw new Error(data?.error || "Could not load accounts.");
+    }
+
+    const accounts = data.accounts || [];
+    container.replaceChildren();
+
+    if (accounts.length === 0) {
+      container.textContent = "No Owner or Staff accounts found.";
+      message.textContent = "Account list loaded.";
+      return;
+    }
+
+    accounts.forEach(function(account) {
+      const item = document.createElement("div");
+      item.className = "card";
+
+      const title = document.createElement("h3");
+      title.textContent = account.display_name || "Unnamed account";
+
+      const details = document.createElement("p");
+      details.className = "muted";
+      details.textContent =
+        "Role: " + (account.role || "Unknown") +
+        " | Email: " + (account.email || "Not available") +
+        " | Phone: " + (account.phone_number || "Not assigned") +
+        " | Status: " + (account.is_active ? "Active" : "Deactivated");
+
+      item.append(title, details);
+      container.appendChild(item);
+    });
+
+    message.textContent = "Accounts loaded successfully.";
+
+  } catch (error) {
+    container.textContent = "Could not load accounts.";
+    message.textContent = error.message || "Something went wrong.";
+  }
+}
 
 async function openProductManagement() {
   if (currentRole !== "owner" && currentRole !== "staff") {
