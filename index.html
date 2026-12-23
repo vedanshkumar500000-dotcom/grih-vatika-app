@@ -708,7 +708,6 @@ async function openDeveloperDashboard(displayName) {
     });
 
     if (error) throw error;
-
     if (!data || !data.success) {
       throw new Error(data?.error || "Could not load accounts.");
     }
@@ -716,10 +715,27 @@ async function openDeveloperDashboard(displayName) {
     const accounts = data.accounts || [];
     container.replaceChildren();
 
-    if (accounts.length === 0) {
+    if (!accounts.length) {
       container.textContent = "No Owner or Staff accounts found.";
-      message.textContent = "Account list loaded.";
       return;
+    }
+
+    async function performAction(action, account, extra = {}) {
+      const { data, error } = await supabaseClient.functions.invoke("quick-function", {
+        body: {
+          action: action,
+          userId: account.user_id,
+          ...extra
+        }
+      });
+
+      if (error) throw error;
+      if (!data || !data.success) {
+        throw new Error(data?.error || "Action failed.");
+      }
+
+      message.textContent = data.message || "Account updated.";
+      await loadManagedAccounts();
     }
 
     accounts.forEach(function(account) {
@@ -732,30 +748,92 @@ async function openDeveloperDashboard(displayName) {
       const details = document.createElement("p");
       details.className = "muted";
       details.textContent =
-        "Role: " + (account.role || "Unknown") +
+        "Role: " + account.role +
         " | Email: " + (account.email || "Not available") +
         " | Phone: " + (account.phone_number || "Not assigned") +
         " | Status: " + (account.is_active ? "Active" : "Deactivated");
 
       item.append(title, details);
+
+      function addButton(label, callback) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label;
+        button.style.margin = "5px";
+        button.addEventListener("click", callback);
+        item.appendChild(button);
+      }
+
+      addButton("Assign / Change Phone", async function() {
+        const phone = prompt("Enter the 10-digit Indian mobile number:");
+        if (phone === null) return;
+        if (!/^\d{10}$/.test(phone.trim())) {
+          alert("Enter a valid 10-digit mobile number.");
+          return;
+        }
+
+        try {
+          await performAction("set_phone", account, { phone: phone.trim() });
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+
+      addButton("Reset 6-Digit PIN", async function() {
+        const pin = prompt("Enter the new 6-digit PIN:");
+        if (pin === null) return;
+        if (!/^\d{6}$/.test(pin)) {
+          alert("PIN must contain exactly 6 digits.");
+          return;
+        }
+        if (!confirm("Confirm resetting this account's PIN?")) return;
+
+        try {
+          await performAction("reset_pin", account, { pin: pin });
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+
+      addButton(
+        account.is_active ? "Deactivate Account" : "Activate Account",
+        async function() {
+          const newStatus = !account.is_active;
+          if (!confirm(
+            newStatus ? "Activate this account?" : "Deactivate this account?"
+          )) return;
+
+          try {
+            await performAction("set_active", account, { isActive: newStatus });
+          } catch (error) {
+            alert(error.message);
+          }
+        }
+      );
+
+      addButton("Permanently Delete", async function() {
+        if (!confirm(
+          "WARNING: Permanently delete this account? This cannot be undone."
+        )) return;
+
+        if (!confirm("Are you absolutely sure?")) return;
+
+        try {
+          await performAction("delete", account);
+        } catch (error) {
+          alert(error.message);
+        }
+      });
+
       container.appendChild(item);
     });
 
     message.textContent = "Accounts loaded successfully.";
 
   } catch (error) {
-  let details = error.message || "Something went wrong.";
-
-  if (error.context) {
-    try {
-      const result = await error.context.json();
-      details = result.error || result.message || JSON.stringify(result);
-    } catch {}
+    container.textContent = "Could not load accounts.";
+    message.textContent = error.message || "Something went wrong.";
   }
-
-  container.textContent = "Could not load accounts.";
-  message.textContent = details;
-}
 }
 
 async function openProductManagement() {
