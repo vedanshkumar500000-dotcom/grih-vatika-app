@@ -470,6 +470,21 @@ footer {
   <input id="productCategory" placeholder="Category">
   <input id="productSize" placeholder="Size">
   <input id="productBarcode" placeholder="Barcode">
+  <div class="grid">
+    <button type="button" class="secondary" onclick="openProductScanner()">📷 Scan Barcode</button>
+    <button type="button" class="secondary" onclick="searchOnlineProductByBarcode()">🔎 Search Barcode Online</button>
+    <button type="button" class="secondary" onclick="document.getElementById('productPhotoInput').click()">📸 Add Product Photo</button>
+  </div>
+  <input id="productPhotoInput" type="file" accept="image/*" capture="environment" hidden onchange="handleProductPhotoSelection(event)">
+  <div id="productPhotoPreviewWrap" class="hidden" style="margin:10px 0;text-align:center">
+    <img id="productPhotoPreview" alt="Product photo preview" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:10px;border:1px solid var(--border)">
+    <button type="button" class="secondary" onclick="clearProductPhoto()">Remove Photo</button>
+  </div>
+  <div id="productScannerPanel" class="hidden" style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px">
+    <p class="muted">Point the camera at the product barcode.</p>
+    <video id="productScannerVideo" autoplay playsinline muted style="width:100%;max-height:260px;background:#000;border-radius:8px"></video>
+    <button type="button" class="secondary" onclick="stopProductScanner()">Close Scanner</button>
+  </div>
   <textarea id="productDescription" placeholder="Description"></textarea>
   <input id="productMRP" type="number" min="0" step="0.01" placeholder="MRP">
   <input id="productStock" type="number" min="0" step="0.01" placeholder="Stock quantity">
@@ -1231,6 +1246,198 @@ async function backToOwnerDashboard() {
   }
 }
  let editingProductId = null;
+let productPhotoFile = null;
+let currentProductPhotoUrl = "";
+let productScannerStream = null;
+let productScannerActive = false;
+let productScannerFrame = null;
+
+function handleProductPhotoSelection(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    alert("Please choose an image file.");
+    event.target.value = "";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Please choose an image smaller than 5 MB.");
+    event.target.value = "";
+    return;
+  }
+  productPhotoFile = file;
+  const reader = new FileReader();
+  reader.onload = function() {
+    document.getElementById("productPhotoPreview").src = reader.result;
+    document.getElementById("productPhotoPreviewWrap").classList.remove("hidden");
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearProductPhoto() {
+  productPhotoFile = null;
+  currentProductPhotoUrl = "";
+  document.getElementById("productPhotoInput").value = "";
+  document.getElementById("productPhotoPreview").removeAttribute("src");
+  document.getElementById("productPhotoPreviewWrap").classList.add("hidden");
+}
+
+async function openProductScanner() {
+  const panel = document.getElementById("productScannerPanel");
+  const video = document.getElementById("productScannerVideo");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert("Camera access is not available. Please use the barcode field manually.");
+    return;
+  }
+  if (!("BarcodeDetector" in window)) {
+    alert("Barcode scanning is not supported by this browser. Please enter the barcode manually.");
+    return;
+  }
+  try {
+    const supported = await window.BarcodeDetector.getSupportedFormats();
+    const formats = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf", "codabar"].filter(f => supported.includes(f));
+    if (!formats.length) throw new Error("No supported product barcode formats were found.");
+    const detector = new window.BarcodeDetector({ formats });
+    productScannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    video.srcObject = productScannerStream;
+    panel.classList.remove("hidden");
+    productScannerActive = true;
+    await video.play();
+    const scanFrame = async () => {
+      if (!productScannerActive) return;
+      try {
+        if (video.readyState >= 2) {
+          const codes = await detector.detect(video);
+          if (codes.length && codes[0].rawValue) {
+            const barcode = codes[0].rawValue.trim();
+            stopProductScanner();
+            document.getElementById("productBarcode").value = barcode;
+            await findProductByBarcode(barcode);
+            return;
+          }
+        }
+      } catch (scanError) {
+        console.warn("Barcode scan attempt failed:", scanError);
+      }
+      if (productScannerActive) productScannerFrame = requestAnimationFrame(scanFrame);
+    };
+    scanFrame();
+  } catch (error) {
+    stopProductScanner();
+    alert("Could not start barcode scanner: " + error.message + ". You can enter the barcode manually.");
+  }
+}
+
+function stopProductScanner() {
+  productScannerActive = false;
+  if (productScannerFrame) cancelAnimationFrame(productScannerFrame);
+  productScannerFrame = null;
+  if (productScannerStream) productScannerStream.getTracks().forEach(track => track.stop());
+  productScannerStream = null;
+  const video = document.getElementById("productScannerVideo");
+  if (video) video.srcObject = null;
+  const panel = document.getElementById("productScannerPanel");
+  if (panel) panel.classList.add("hidden");
+}
+
+async function findProductByBarcode(barcode) {
+  const message = document.getElementById("productMessage");
+  message.textContent = "Searching inventory for barcode...";
+  const { data, error } = await supabaseClient
+    .from("gv_products")
+    .select("*")
+    .eq("barcode", barcode)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) {
+    message.textContent = "Barcode scanned, but search failed: " + error.message;
+    return;
+  }
+  if (!data) {
+    editingProductId = null;
+    message.textContent = "Not in your inventory. Checking the free Open Food Facts database...";
+    await lookupOpenFoodFactsProduct(barcode);
+    return;
+  }
+  fillProductForm(data);
+  editingProductId = data.id;
+  document.querySelector("#productManagementScreen button[onclick='saveProduct()']").textContent = "Update Product";
+  message.textContent = "Product found: " + data.name + ". Review the details and tap Update Product.";
+}
+
+async function searchOnlineProductByBarcode() {
+  const barcode = document.getElementById("productBarcode").value.trim();
+  if (!barcode) {
+    document.getElementById("productMessage").textContent = "Scan or enter a barcode first.";
+    return;
+  }
+  editingProductId = null;
+  document.querySelector("#productManagementScreen button[onclick='saveProduct()']").textContent = "Save Product";
+  await lookupOpenFoodFactsProduct(barcode);
+}
+
+async function lookupOpenFoodFactsProduct(barcode) {
+  const message = document.getElementById("productMessage");
+  message.textContent = "Searching the free Open Food Facts database...";
+  try {
+    const endpoint = "https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(barcode) + ".json?fields=product_name,product_name_en,brands,categories,quantity,generic_name,description,image_front_url,image_url";
+    const response = await fetch(endpoint, { headers: { "Accept": "application/json" } });
+    if (!response.ok) throw new Error("Online product database is temporarily unavailable.");
+    const result = await response.json();
+    const item = result && result.status === 1 ? result.product : null;
+    if (!item) {
+      message.textContent = "No match found in your inventory or the free online database. Enter the product details manually.";
+      return;
+    }
+
+    const name = item.product_name || item.product_name_en || "";
+    const brand = item.brands || "";
+    const category = item.categories || "";
+    const size = item.quantity || "";
+    const description = item.generic_name || item.description || "";
+    const imageUrl = item.image_front_url || item.image_url || "";
+
+    if (name) document.getElementById("productName").value = name;
+    if (brand) document.getElementById("productBrand").value = brand;
+    if (category) document.getElementById("productCategory").value = category;
+    if (size) document.getElementById("productSize").value = size;
+    if (description) document.getElementById("productDescription").value = description;
+    document.getElementById("productBarcode").value = barcode;
+
+    if (imageUrl && !productPhotoFile && !currentProductPhotoUrl) {
+      currentProductPhotoUrl = imageUrl;
+      document.getElementById("productPhotoPreview").src = imageUrl;
+      document.getElementById("productPhotoPreviewWrap").classList.remove("hidden");
+    }
+
+    message.textContent = "Product details found in Open Food Facts. Check the information, add your MRP and stock, then tap Save Product. Online MRP and stock are not supplied.";
+  } catch (error) {
+    console.warn("Open Food Facts lookup failed:", error);
+    message.textContent = "Online lookup could not be completed. You can enter the product details manually.";
+  }
+}
+
+function fillProductForm(data) {
+  document.getElementById("productName").value = data.name || "";
+  document.getElementById("productBrand").value = data.brand || "";
+  document.getElementById("productCategory").value = data.category || "";
+  document.getElementById("productSize").value = data.size || "";
+  document.getElementById("productBarcode").value = data.barcode || "";
+  document.getElementById("productDescription").value = data.description || "";
+  document.getElementById("productMRP").value = data.mrp ?? "";
+  document.getElementById("productStock").value = data.stock ?? "";
+  document.getElementById("productLowStock").value = data.low_stock_threshold ?? "";
+  productPhotoFile = null;
+  currentProductPhotoUrl = data.photo_url || "";
+  document.getElementById("productPhotoInput").value = "";
+  if (currentProductPhotoUrl) {
+    document.getElementById("productPhotoPreview").src = currentProductPhotoUrl;
+    document.getElementById("productPhotoPreviewWrap").classList.remove("hidden");
+  } else {
+    document.getElementById("productPhotoPreview").removeAttribute("src");
+    document.getElementById("productPhotoPreviewWrap").classList.add("hidden");
+  }
+}
 
 async function saveProduct() {
   const message = document.getElementById("productMessage");
@@ -1264,6 +1471,26 @@ async function saveProduct() {
     return;
   }
 
+  if (productPhotoFile) {
+    message.textContent = "Uploading product photo...";
+    const extension = (productPhotoFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const photoPath = authData.user.id + "/" + Date.now() + "." + extension;
+    const { error: photoUploadError } = await supabaseClient.storage
+      .from("product-photos")
+      .upload(photoPath, productPhotoFile, {
+        contentType: productPhotoFile.type,
+        upsert: false
+      });
+    if (photoUploadError) {
+      message.textContent = "Photo upload failed: " + photoUploadError.message + ". Check the product-photos storage setup.";
+      return;
+    }
+    const { data: photoUrlData } = supabaseClient.storage
+      .from("product-photos")
+      .getPublicUrl(photoPath);
+    currentProductPhotoUrl = photoUrlData.publicUrl;
+  }
+
   const product = {
     name,
     brand: document.getElementById("productBrand").value.trim() || null,
@@ -1271,6 +1498,7 @@ async function saveProduct() {
     size: document.getElementById("productSize").value.trim() || null,
     barcode: document.getElementById("productBarcode").value.trim() || null,
     description: document.getElementById("productDescription").value.trim() || null,
+    photo_url: currentProductPhotoUrl || null,
     mrp: Number(mrp),
     stock: Number(stock),
     low_stock_threshold: Number(lowStock)
@@ -1304,6 +1532,11 @@ async function saveProduct() {
     : "Product added successfully.";
 
   editingProductId = null;
+  currentProductPhotoUrl = "";
+  productPhotoFile = null;
+  document.getElementById("productPhotoInput").value = "";
+  document.getElementById("productPhotoPreview").removeAttribute("src");
+  document.getElementById("productPhotoPreviewWrap").classList.add("hidden");
   document.querySelector("#productManagementScreen button[onclick='saveProduct()']").textContent = "Save Product";
 
   [
@@ -1331,16 +1564,7 @@ async function editProduct(id) {
   }
 
   editingProductId = id;
-
-  document.getElementById("productName").value = data.name || "";
-  document.getElementById("productBrand").value = data.brand || "";
-  document.getElementById("productCategory").value = data.category || "";
-  document.getElementById("productSize").value = data.size || "";
-  document.getElementById("productBarcode").value = data.barcode || "";
-  document.getElementById("productDescription").value = data.description || "";
-  document.getElementById("productMRP").value = data.mrp ?? "";
-  document.getElementById("productStock").value = data.stock ?? "";
-  document.getElementById("productLowStock").value = data.low_stock_threshold ?? "";
+  fillProductForm(data);
 
   document.querySelector("#productManagementScreen button[onclick='saveProduct()']").textContent = "Update Product";
 
