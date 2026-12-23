@@ -294,6 +294,11 @@ footer {
 
     <input id="newAccountEmail" type="email"
       placeholder="Email address">
+      
+      <input id="newAccountPhone" type="tel"
+  inputmode="numeric"
+  maxlength="10"
+  placeholder="10-digit mobile number">
 
     <input id="newAccountPassword" type="password"
       placeholder="Temporary password">
@@ -741,10 +746,11 @@ async function openDeveloperDashboard(displayName) {
   const name = document.getElementById("newAccountName").value.trim();
   const email = document.getElementById("newAccountEmail").value.trim();
   const password = document.getElementById("newAccountPassword").value;
+    const phone = document.getElementById("newAccountPhone").value.trim();
   const role = document.getElementById("newAccountRole").value;
   const message = document.getElementById("accountMessage");
 
-  if (!name || !email || !password) {
+  if (!name || !email || !password || !phone) {
     message.textContent = "Please fill in all fields.";
     return;
   }
@@ -754,7 +760,7 @@ async function openDeveloperDashboard(displayName) {
   try {
     const { data, error } =
       await supabaseClient.functions.invoke("quick-function", {
-        body: { name, email, password, role }
+        body: { name, email, password, role, phone }
       });
 
     if (error) throw error;
@@ -767,6 +773,7 @@ async function openDeveloperDashboard(displayName) {
 
     document.getElementById("newAccountName").value = "";
     document.getElementById("newAccountEmail").value = "";
+    document.getElementById("newAccountPhone").value = "";
     document.getElementById("newAccountPassword").value = "";
 
   } catch (error) {
