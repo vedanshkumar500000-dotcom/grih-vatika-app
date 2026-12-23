@@ -601,7 +601,7 @@ async function loginUser() {
   button.textContent = "Checking...";
 
   try {
-    const functionUrl = SUPABASE_URL + "/functions/v1/phone-pin-login";
+    const functionUrl = SUPABASE_URL + "/functions/v1/super-processor";
 
 const response = await fetch(functionUrl, {
   method: "POST",
