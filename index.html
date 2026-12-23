@@ -243,6 +243,32 @@ footer {
       Developer control panel.
     </p>
   </div>
+  <div class="card">
+  <h2>Developer PIN Recovery</h2>
+  <p class="muted">Change your own six-digit login PIN.</p>
+
+  <input
+    id="myDeveloperPin"
+    type="password"
+    inputmode="numeric"
+    maxlength="6"
+    placeholder="Enter new 6-digit PIN"
+  >
+
+  <input
+    id="confirmDeveloperPin"
+    type="password"
+    inputmode="numeric"
+    maxlength="6"
+    placeholder="Confirm new 6-digit PIN"
+  >
+
+  <button onclick="resetMyDeveloperPin()">
+    Reset My PIN
+  </button>
+
+  <p class="message" id="myDeveloperPinMessage"></p>
+</div>
 
   <button class="secondary" onclick="logoutUser()">
     Logout
@@ -1787,6 +1813,54 @@ if (currentRole === "developer") {
 }
 
 checkExistingSession();
+  async function resetMyDeveloperPin() {
+  const pin = document.getElementById("myDeveloperPin").value;
+  const confirmPin = document.getElementById("confirmDeveloperPin").value;
+  const message = document.getElementById("myDeveloperPinMessage");
+
+  message.textContent = "";
+
+  if (!/^\d{6}$/.test(pin)) {
+    message.textContent = "Enter a valid 6-digit PIN.";
+    return;
+  }
+
+  if (pin !== confirmPin) {
+    message.textContent = "PINs do not match.";
+    return;
+  }
+
+  if (!confirm("Are you sure you want to change your Developer PIN?")) {
+    return;
+  }
+
+  message.textContent = "Updating PIN...";
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke(
+      "quick-function",
+      {
+        body: {
+          action: "reset_own_pin",
+          pin: pin
+        }
+      }
+    );
+
+    if (error) throw error;
+    if (!data || !data.success) {
+      throw new Error(data?.error || "PIN reset failed.");
+    }
+
+    message.textContent = "Developer PIN updated successfully.";
+
+    document.getElementById("myDeveloperPin").value = "";
+    document.getElementById("confirmDeveloperPin").value = "";
+
+  } catch (error) {
+    message.textContent = error.message || "Could not update PIN.";
+  }
+}
 </script>
 
 </body>
