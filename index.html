@@ -1311,7 +1311,8 @@ async function handleProductPhotoSelection(event) {
     } catch (_) {}
     message.textContent = "Photo uploaded successfully. Complete the product details and tap Save Product.";
   } catch (error) {
-    message.textContent = "Photo upload failed: " + (error.message || "Please try again.");
+    message.textContent = "PHOTO UPLOAD ERROR: " + JSON.stringify(error);
+alert("PHOTO UPLOAD ERROR: " + (error.message || JSON.stringify(error)));
   }
 }
 
