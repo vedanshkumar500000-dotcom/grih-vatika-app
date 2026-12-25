@@ -1626,25 +1626,56 @@ async function editProduct(id) {
 
 async function deleteProduct(id, name) {
   if (currentRole !== "owner") {
-    alert("Only the Owner can delete products.");
+    alert("Only the Owner can permanently delete products.");
     return;
   }
 
-  if (!confirm("Are you sure you want to remove " + name + " from the catalogue?")) {
-    return;
-  }
+  const confirmed = confirm(
+    "PERMANENTLY DELETE PRODUCT\n\n" +
+    "Product: " + name + "\n\n" +
+    "This will permanently delete the product, its private pricing, " +
+    "its product-related audit entries, and its uploaded product photo. " +
+    "This action cannot be undone.\n\n" +
+    "Attendance, profiles, and shop settings will not be affected.\n\n" +
+    "Do you want to continue?"
+  );
+  if (!confirmed) return;
 
-  const { error } = await supabaseClient
-    .from("gv_products")
-    .update({ is_active: false })
-    .eq("id", id);
+  const deleteButtonMessage = "Permanently deleting product...";
+  const { data: photoUrl, error } = await supabaseClient.rpc(
+    "gv_permanently_delete_product",
+    { p_product_id: id }
+  );
 
   if (error) {
-    alert("Could not delete product: " + error.message);
+    alert("Could not permanently delete product: " + error.message);
     return;
   }
 
-  alert("Product removed from the catalogue.");
+  let photoCleanupWarning = "";
+  if (photoUrl) {
+    try {
+      const parsedUrl = new URL(photoUrl);
+      const marker = "/storage/v1/object/public/product-photos/";
+      const markerIndex = parsedUrl.pathname.indexOf(marker);
+      if (markerIndex === -1) {
+        photoCleanupWarning = " The product record was deleted, but its photo URL was not in the expected Storage format; please check Storage manually.";
+      } else {
+        const encodedPath = parsedUrl.pathname.slice(markerIndex + marker.length);
+        const storagePath = encodedPath.split("/").map(part => decodeURIComponent(part)).join("/");
+        const { error: storageError } = await supabaseClient.storage
+          .from("product-photos")
+          .remove([storagePath]);
+        if (storageError) {
+          photoCleanupWarning = " The product record was deleted, but photo cleanup failed: " + storageError.message;
+        }
+      }
+    } catch (photoError) {
+      photoCleanupWarning = " The product record was deleted, but photo cleanup failed: " + (photoError.message || String(photoError));
+    }
+  }
+
+  alert("Product permanently deleted, including its linked pricing and product-related audit entries." + photoCleanupWarning);
   await loadManagedProducts();
   await loadProducts();
 }
