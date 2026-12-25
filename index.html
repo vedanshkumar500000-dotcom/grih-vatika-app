@@ -1648,13 +1648,14 @@ async function deleteProduct(id, name) {
   await loadProducts();
 }
 
+
 async function loadManagedProducts() {
   const container = document.getElementById("managedProductsList");
   container.textContent = "Loading products...";
 
   const { data, error } = await supabaseClient
     .from("gv_products")
-    .select("id, name, category, mrp, stock")
+    .select("id, name, category, mrp, stock, photo_url")
     .eq("is_active", true)
     .order("created_at", { ascending: false });
 
@@ -1673,6 +1674,21 @@ async function loadManagedProducts() {
   data.forEach(product => {
     const item = document.createElement("div");
     item.className = "card";
+
+    if (product.photo_url) {
+      const photo = document.createElement("img");
+      photo.src = product.photo_url;
+      photo.alt = product.name || "Product photo";
+      photo.loading = "lazy";
+      photo.style.width = "100%";
+      photo.style.maxWidth = "220px";
+      photo.style.height = "180px";
+      photo.style.objectFit = "contain";
+      photo.style.display = "block";
+      photo.style.marginBottom = "12px";
+
+      item.appendChild(photo);
+    }
 
     const title = document.createElement("h3");
     title.textContent = product.name;
@@ -1694,13 +1710,15 @@ async function loadManagedProducts() {
       const deleteButton = document.createElement("button");
       deleteButton.className = "secondary";
       deleteButton.textContent = "Delete";
-      deleteButton.onclick = () => deleteProduct(product.id, product.name);
+      deleteButton.onclick = () =>
+        deleteProduct(product.id, product.name);
       item.appendChild(deleteButton);
     }
 
     container.appendChild(item);
   });
 }
+
 
   let pricingProductId = null;
   let pricingProducts = [];
